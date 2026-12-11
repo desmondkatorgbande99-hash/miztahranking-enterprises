@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime @default(now())
+}
+
+model SiteContent {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  title     String
+  body      String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model BusinessDivision {
+  id          String    @id @default(cuid())
+  name        String
+  sector      String
+  tagline     String    @default("")
+  description String    @db.Text
+  status      String    @default("PLANNED")
+  iconKey     String    @default("building")
+  sortOrder   Int       @default(0)
+  services    Service[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Service {
+  id          String            @id @default(cuid())
+  title       String
+  category    String            @default("General")
+  description String            @db.Text
+  status      String            @default("AVAILABLE")
+  sortOrder   Int               @default(0)
+  divisionId  String?
+  division    BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  title       String
+  sector      String   @default("Digital Technology")
+  location    String   @default("Nigeria")
+  year        String   @default("2026")
+  description String   @db.Text
+  status      String   @default("ONGOING")
+  featured    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model NewsPost {
+  id        String   @id @default(cuid())
+  title     String
+  slug      String   @unique
+  category  String   @default("Announcement")
+  excerpt   String   @db.Text
+  body      String   @db.Text
+  published Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Opportunity {
+  id          String   @id @default(cuid())
+  title       String
+  category    String   @default("Partnership")
+  summary     String   @db.Text
+  details     String   @db.Text
+  status      String   @default("OPEN")
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ContactInquiry {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String   @default("")
+  company   String   @default("")
+  subject   String
+  message   String   @db.Text
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+}
