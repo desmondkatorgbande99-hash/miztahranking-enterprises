@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
+  AudioWaveform,
   Building2,
   FileText,
   FolderKanban,
@@ -14,12 +15,15 @@ import {
   Pencil,
   Plus,
   Trash2,
+  Users,
 } from 'lucide-react';
+import { AiControlCentrePanel } from '../components/AiControlCentrePanel';
 import { StatusBadge } from '../components/Icons';
 import { ThemeToggle, type ThemeMode } from '../components/ThemeToggle';
 import { adminApi, getStoredToken, setStoredToken } from '../lib/api';
 import type {
   AdminOverview,
+  AdminRole,
   AdminUser,
   BusinessDivision,
   ContactInquiry,
@@ -40,17 +44,26 @@ type AdminTab =
   | 'opportunities'
   | 'content'
   | 'inquiries'
+  | 'miztah-ai'
+  | 'users'
   | 'security';
 
-const NAV_TABS: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
+const NAV_TABS: {
+  id: AdminTab;
+  label: string;
+  icon: typeof LayoutDashboard;
+  superOnly?: boolean;
+}[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'businesses', label: 'Businesses', icon: Building2 },
+  { id: 'businesses', label: 'Businesses', icon: Building2, superOnly: true },
   { id: 'services', label: 'Services', icon: Layers },
   { id: 'projects', label: 'Projects', icon: FolderKanban },
   { id: 'news', label: 'News & Updates', icon: Newspaper },
   { id: 'opportunities', label: 'Opportunities', icon: Handshake },
-  { id: 'content', label: 'Site Content', icon: FileText },
+  { id: 'content', label: 'Site Content', icon: FileText, superOnly: true },
   { id: 'inquiries', label: 'Inquiries', icon: Mail },
+  { id: 'miztah-ai', label: 'Concierge Control', icon: AudioWaveform },
+  { id: 'users', label: 'Admin Users', icon: Users, superOnly: true },
   { id: 'security', label: 'Account Security', icon: KeyRound },
 ];
 
@@ -85,22 +98,25 @@ export function AdminPage({
   const [opportunities, setOpportunities] = useState<OpportunityItem[]>([]);
   const [siteContent, setSiteContent] = useState<SiteContentEntry[]>([]);
   const [inquiries, setInquiries] = useState<ContactInquiry[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
 
   const notify = (text: string, type: 'ok' | 'err' = 'ok') => {
     setToast({ text, type });
     window.setTimeout(() => setToast(null), 4000);
   };
 
-  const loadAllAdminData = useCallback(async () => {
-    const [ov, biz, svc, prj, nws, opp, cnt, inq] = await Promise.all([
+  const loadAllAdminData = useCallback(async (userRole: AdminRole) => {
+    const isSuper = userRole === 'SUPER_ADMIN';
+    const [ov, biz, svc, prj, nws, opp, inq, cnt, usr] = await Promise.all([
       adminApi.overview(),
       adminApi.listBusinesses(),
       adminApi.listServices(),
       adminApi.listProjects(),
       adminApi.listNews(),
       adminApi.listOpportunities(),
-      adminApi.listSiteContent(),
       adminApi.listInquiries(),
+      isSuper ? adminApi.listSiteContent() : Promise.resolve([]),
+      isSuper ? adminApi.listUsers() : Promise.resolve([]),
     ]);
     setOverview(ov);
     setBusinesses(biz);
@@ -108,8 +124,9 @@ export function AdminPage({
     setProjects(prj);
     setNews(nws);
     setOpportunities(opp);
-    setSiteContent(cnt);
     setInquiries(inq);
+    setSiteContent(cnt);
+    setUsers(usr);
   }, []);
 
   useEffect(() => {
@@ -122,7 +139,7 @@ export function AdminPage({
       .me()
       .then(async (user) => {
         setAdmin(user);
-        await loadAllAdminData();
+        await loadAllAdminData(user.role);
       })
       .catch(() => {
         setStoredToken(null);
@@ -139,7 +156,7 @@ export function AdminPage({
       setStoredToken(res.token);
       setAdmin(res.admin);
       setPassword('');
-      await loadAllAdminData();
+      await loadAllAdminData(res.admin.role);
     } catch (err) {
       setLoginError(err instanceof Error ? err.message : 'Login failed');
     } finally {
@@ -150,10 +167,13 @@ export function AdminPage({
   const handleLogout = () => {
     setStoredToken(null);
     setAdmin(null);
+    setTab('overview');
   };
 
   const refreshAndSync = async (message: string) => {
-    await loadAllAdminData();
+    if (admin) {
+      await loadAllAdminData(admin.role);
+    }
     onDataChanged();
     notify(message, 'ok');
   };
@@ -173,8 +193,12 @@ export function AdminPage({
       <div className="admin-login-shell">
         <div className="admin-login-card">
           <div className="admin-login-brand">
-            <span className="brand-mark">
-              <Building2 size={24} />
+            <span className="brand-mark brand-logo-wrap">
+              <img
+                src="/images/parent-logo.jpg"
+                alt="MiztahRanking Enterprises Limited"
+                className="brand-logo-img"
+              />
             </span>
             <div>
               <small>MIZTAHRANKING ENTERPRISES LIMITED</small>
@@ -207,15 +231,16 @@ export function AdminPage({
               />
             </label>
             {loginError && <div className="form-alert error">{loginError}</div>}
-            <button className="btn-gold full-btn" type="submit" disabled={loggingIn}>
+            <button
+              className="btn-gold full-btn"
+              type="submit"
+              disabled={loggingIn}
+            >
               {loggingIn ? 'Signing in...' : 'Sign in to Dashboard'}
             </button>
           </form>
           <div className="login-foot-actions">
-            <button
-              className="text-link"
-              onClick={() => onExitAdmin('/')}
-            >
+            <button className="text-link" onClick={() => onExitAdmin('/')}>
               <ArrowLeft size={15} /> Return to public website
             </button>
             <ThemeToggle theme={theme} onToggle={onToggleTheme} />
@@ -225,21 +250,33 @@ export function AdminPage({
     );
   }
 
+  const isSuperAdmin = admin.role === 'SUPER_ADMIN';
+  const visibleTabs = NAV_TABS.filter((t) => isSuperAdmin || !t.superOnly);
+
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
         <div className="admin-brand">
-          <span className="brand-mark">
-            <Building2 size={22} />
+          <span className="brand-mark brand-logo-wrap">
+            <img
+              src="/images/parent-logo.jpg"
+              alt="MiztahRanking Enterprises Limited"
+              className="brand-logo-img"
+            />
           </span>
           <div>
             <b>MIZTAHRANKING</b>
-            <small>ADMIN CMS</small>
+            <small>
+              {isSuperAdmin
+                ? 'CENTRAL CMS'
+                : admin.division?.name.replace('MiztahRanking ', '') ||
+                  'DIVISION CMS'}
+            </small>
           </div>
         </div>
 
         <nav className="admin-nav">
-          {NAV_TABS.map((item) => {
+          {visibleTabs.map((item) => {
             const Icon = item.icon;
             return (
               <button
@@ -261,10 +298,7 @@ export function AdminPage({
         </nav>
 
         <div className="admin-sidebar-foot">
-          <button
-            className="sidebar-btn"
-            onClick={() => onExitAdmin('/')}
-          >
+          <button className="sidebar-btn" onClick={() => onExitAdmin('/')}>
             <ArrowLeft size={15} /> View Public Site
           </button>
           <button className="sidebar-btn danger" onClick={handleLogout}>
@@ -276,14 +310,21 @@ export function AdminPage({
       <div className="admin-main">
         <header className="admin-topbar">
           <div>
-            <small>ADMINISTRATOR WORKSPACE</small>
-            <h2>{NAV_TABS.find((t) => t.id === tab)?.label}</h2>
+            <small>
+              {isSuperAdmin
+                ? 'CENTRAL ENTERPRISE WORKSPACE'
+                : `DIVISION SCOPE · ${admin.division?.name || 'UNASSIGNED'}`}
+            </small>
+            <h2>{visibleTabs.find((t) => t.id === tab)?.label}</h2>
           </div>
           <div className="admin-topbar-right">
             <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             <div className="admin-user-pill">
               <span>{admin.name}</span>
-              <small>{admin.email}</small>
+              <small>
+                {admin.email} ·{' '}
+                {isSuperAdmin ? 'Super Admin' : 'Division Manager'}
+              </small>
             </div>
           </div>
         </header>
@@ -294,9 +335,13 @@ export function AdminPage({
 
         <div className="admin-content">
           {tab === 'overview' && overview && (
-            <OverviewPanel overview={overview} onNavigateTab={setTab} />
+            <OverviewPanel
+              overview={overview}
+              isSuperAdmin={isSuperAdmin}
+              onNavigateTab={setTab}
+            />
           )}
-          {tab === 'businesses' && (
+          {tab === 'businesses' && isSuperAdmin && (
             <BusinessesPanel
               items={businesses}
               onRefresh={refreshAndSync}
@@ -307,6 +352,8 @@ export function AdminPage({
             <ServicesPanel
               items={services}
               businesses={businesses}
+              isSuperAdmin={isSuperAdmin}
+              defaultDivisionId={admin.divisionId}
               onRefresh={refreshAndSync}
               onError={(msg) => notify(msg, 'err')}
             />
@@ -314,6 +361,9 @@ export function AdminPage({
           {tab === 'projects' && (
             <ProjectsPanel
               items={projects}
+              businesses={businesses}
+              isSuperAdmin={isSuperAdmin}
+              defaultDivisionId={admin.divisionId}
               onRefresh={refreshAndSync}
               onError={(msg) => notify(msg, 'err')}
             />
@@ -321,6 +371,9 @@ export function AdminPage({
           {tab === 'news' && (
             <NewsPanel
               items={news}
+              businesses={businesses}
+              isSuperAdmin={isSuperAdmin}
+              defaultDivisionId={admin.divisionId}
               onRefresh={refreshAndSync}
               onError={(msg) => notify(msg, 'err')}
             />
@@ -328,11 +381,14 @@ export function AdminPage({
           {tab === 'opportunities' && (
             <OpportunitiesPanel
               items={opportunities}
+              businesses={businesses}
+              isSuperAdmin={isSuperAdmin}
+              defaultDivisionId={admin.divisionId}
               onRefresh={refreshAndSync}
               onError={(msg) => notify(msg, 'err')}
             />
           )}
-          {tab === 'content' && (
+          {tab === 'content' && isSuperAdmin && (
             <SiteContentPanel
               items={siteContent}
               onRefresh={refreshAndSync}
@@ -346,10 +402,23 @@ export function AdminPage({
               onError={(msg) => notify(msg, 'err')}
             />
           )}
-          {tab === 'security' && (
-            <SecurityPanel
+          {tab === 'miztah-ai' && (
+            <AiControlCentrePanel
+              isSuperAdmin={isSuperAdmin}
               onNotify={(msg, type) => notify(msg, type)}
             />
+          )}
+          {tab === 'users' && isSuperAdmin && (
+            <UsersPanel
+              items={users}
+              businesses={businesses}
+              currentAdminId={admin.id}
+              onRefresh={refreshAndSync}
+              onError={(msg) => notify(msg, 'err')}
+            />
+          )}
+          {tab === 'security' && (
+            <SecurityPanel onNotify={(msg, type) => notify(msg, type)} />
           )}
         </div>
       </div>
@@ -359,17 +428,31 @@ export function AdminPage({
 
 function OverviewPanel({
   overview,
+  isSuperAdmin,
   onNavigateTab,
 }: {
   overview: AdminOverview;
+  isSuperAdmin: boolean;
   onNavigateTab: (t: AdminTab) => void;
 }) {
   const stats: { label: string; value: number; tab: AdminTab }[] = [
-    { label: 'Business Divisions', value: overview.counts.businesses, tab: 'businesses' },
+    ...(isSuperAdmin
+      ? [
+          {
+            label: 'Business Divisions',
+            value: overview.counts.businesses,
+            tab: 'businesses' as AdminTab,
+          },
+        ]
+      : []),
     { label: 'Services Listed', value: overview.counts.services, tab: 'services' },
     { label: 'Projects Tracked', value: overview.counts.projects, tab: 'projects' },
     { label: 'Published News', value: overview.counts.publishedNews, tab: 'news' },
-    { label: 'Opportunities', value: overview.counts.opportunities, tab: 'opportunities' },
+    {
+      label: 'Opportunities',
+      value: overview.counts.opportunities,
+      tab: 'opportunities',
+    },
     { label: 'New Inquiries', value: overview.counts.newInquiries, tab: 'inquiries' },
   ];
 
@@ -404,6 +487,7 @@ function OverviewPanel({
                 <tr>
                   <th>From</th>
                   <th>Subject</th>
+                  <th>Division</th>
                   <th>Status</th>
                   <th>Date</th>
                 </tr>
@@ -416,6 +500,7 @@ function OverviewPanel({
                       <small>{inq.email}</small>
                     </td>
                     <td>{inq.subject}</td>
+                    <td>{inq.division?.name || 'Corporate'}</td>
                     <td>
                       <StatusBadge status={inq.status} />
                     </td>
@@ -442,10 +527,12 @@ function BusinessesPanel({
 }) {
   const emptyForm = {
     name: '',
+    slug: '',
     sector: '',
     tagline: '',
     description: '',
-    status: 'PLANNED' as BusinessDivision['status'],
+    websiteUrl: '',
+    status: 'IN_DEVELOPMENT' as BusinessDivision['status'],
     iconKey: 'building' as BusinessDivision['iconKey'],
     sortOrder: items.length + 1,
   };
@@ -457,9 +544,11 @@ function BusinessesPanel({
     setEditingId(item.id);
     setForm({
       name: item.name,
+      slug: item.slug || '',
       sector: item.sector,
       tagline: item.tagline,
       description: item.description,
+      websiteUrl: item.websiteUrl || '',
       status: item.status,
       iconKey: item.iconKey,
       sortOrder: item.sortOrder,
@@ -514,19 +603,38 @@ function BusinessesPanel({
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
         </label>
-        <label>
-          Sector *
-          <input
-            required
-            value={form.sector}
-            onChange={(e) => setForm({ ...form, sector: e.target.value })}
-          />
-        </label>
+        <div className="form-row-2">
+          <label>
+            URL Slug (optional)
+            <input
+              value={form.slug}
+              onChange={(e) => setForm({ ...form, slug: e.target.value })}
+              placeholder="digital-tech-hub"
+            />
+          </label>
+          <label>
+            Sector *
+            <input
+              required
+              value={form.sector}
+              onChange={(e) => setForm({ ...form, sector: e.target.value })}
+            />
+          </label>
+        </div>
         <label>
           Tagline
           <input
             value={form.tagline}
             onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+          />
+        </label>
+        <label>
+          Sub-Website URL (optional)
+          <input
+            type="url"
+            value={form.websiteUrl}
+            onChange={(e) => setForm({ ...form, websiteUrl: e.target.value })}
+            placeholder="https://miztahranking-digital.vercel.app"
           />
         </label>
         <div className="form-row-2">
@@ -542,7 +650,7 @@ function BusinessesPanel({
               }
             >
               <option value="ACTIVE">ACTIVE</option>
-              <option value="PLANNED">PLANNED</option>
+              <option value="IN_DEVELOPMENT">IN_DEVELOPMENT</option>
             </select>
           </label>
           <label>
@@ -557,7 +665,7 @@ function BusinessesPanel({
               }
             >
               <option value="code">Tech / Code</option>
-              <option value="scissors">Salon / Scissors</option>
+              <option value="scissors">Hair &amp; Beauty Lounge / Scissors</option>
               <option value="sprout">Agro / Sprout</option>
               <option value="building">Enterprise Building</option>
               <option value="briefcase">Briefcase</option>
@@ -609,7 +717,11 @@ function BusinessesPanel({
                 </div>
                 <small>
                   #{item.sortOrder} · {item.sector}
+                  {item.slug ? ` · slug: ${item.slug}` : ''}
                 </small>
+                {item.websiteUrl && (
+                  <small>Website: {item.websiteUrl}</small>
+                )}
                 <p>{item.description}</p>
               </div>
               <div className="row-actions">
@@ -635,11 +747,15 @@ function BusinessesPanel({
 function ServicesPanel({
   items,
   businesses,
+  isSuperAdmin,
+  defaultDivisionId,
   onRefresh,
   onError,
 }: {
   items: ServiceItem[];
   businesses: BusinessDivision[];
+  isSuperAdmin: boolean;
+  defaultDivisionId: string | null;
   onRefresh: (msg: string) => Promise<void>;
   onError: (msg: string) => void;
 }) {
@@ -647,9 +763,9 @@ function ServicesPanel({
     title: '',
     category: '',
     description: '',
-    status: 'AVAILABLE' as ServiceItem['status'],
+    status: 'ACTIVE' as ServiceItem['status'],
     sortOrder: items.length + 1,
-    divisionId: businesses[0]?.id || '',
+    divisionId: defaultDivisionId || businesses[0]?.id || '',
   };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -724,20 +840,22 @@ function ServicesPanel({
             onChange={(e) => setForm({ ...form, category: e.target.value })}
           />
         </label>
-        <label>
-          Business Division
-          <select
-            value={form.divisionId}
-            onChange={(e) => setForm({ ...form, divisionId: e.target.value })}
-          >
-            <option value="">Unassigned / General</option>
-            {businesses.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {isSuperAdmin && (
+          <label>
+            Business Division
+            <select
+              value={form.divisionId}
+              onChange={(e) => setForm({ ...form, divisionId: e.target.value })}
+            >
+              <option value="">Unassigned / General</option>
+              {businesses.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="form-row-2">
           <label>
             Status
@@ -750,8 +868,8 @@ function ServicesPanel({
                 })
               }
             >
-              <option value="AVAILABLE">AVAILABLE</option>
-              <option value="PLANNED">PLANNED</option>
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="IN_DEVELOPMENT">IN_DEVELOPMENT</option>
             </select>
           </label>
           <label>
@@ -824,21 +942,28 @@ function ServicesPanel({
 
 function ProjectsPanel({
   items,
+  businesses,
+  isSuperAdmin,
+  defaultDivisionId,
   onRefresh,
   onError,
 }: {
   items: ProjectItem[];
+  businesses: BusinessDivision[];
+  isSuperAdmin: boolean;
+  defaultDivisionId: string | null;
   onRefresh: (msg: string) => Promise<void>;
   onError: (msg: string) => void;
 }) {
   const emptyForm = {
     title: '',
     sector: 'Digital Technology',
-    location: 'Nigeria',
+    location: 'Benue State, Nigeria',
     year: String(new Date().getFullYear()),
     description: '',
     status: 'ONGOING' as ProjectItem['status'],
     featured: true,
+    divisionId: defaultDivisionId || '',
   };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -854,6 +979,7 @@ function ProjectsPanel({
       description: item.description,
       status: item.status,
       featured: item.featured,
+      divisionId: item.divisionId || '',
     });
   };
 
@@ -866,12 +992,13 @@ function ProjectsPanel({
     e.preventDefault();
     setSaving(true);
     try {
+      const payload = { ...form, divisionId: form.divisionId || null };
       if (editingId) {
-        await adminApi.updateProject(editingId, form);
+        await adminApi.updateProject(editingId, payload);
         reset();
         await onRefresh('Project updated.');
       } else {
-        await adminApi.createProject(form);
+        await adminApi.createProject(payload);
         reset();
         await onRefresh('Project created.');
       }
@@ -905,6 +1032,22 @@ function ProjectsPanel({
             onChange={(e) => setForm({ ...form, title: e.target.value })}
           />
         </label>
+        {isSuperAdmin && (
+          <label>
+            Business Division
+            <select
+              value={form.divisionId}
+              onChange={(e) => setForm({ ...form, divisionId: e.target.value })}
+            >
+              <option value="">Corporate / All Divisions</option>
+              {businesses.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="form-row-2">
           <label>
             Sector *
@@ -945,7 +1088,7 @@ function ProjectsPanel({
             >
               <option value="ONGOING">ONGOING</option>
               <option value="COMPLETED">COMPLETED</option>
-              <option value="PLANNED">PLANNED</option>
+              <option value="IN_DEVELOPMENT">IN_DEVELOPMENT</option>
             </select>
           </label>
         </div>
@@ -989,7 +1132,8 @@ function ProjectsPanel({
                   <StatusBadge status={item.status} />
                 </div>
                 <small>
-                  {item.sector} · {item.location} · {item.year}
+                  {item.division?.name || 'Corporate'} · {item.sector} ·{' '}
+                  {item.location} · {item.year}
                   {item.featured ? ' · Featured' : ''}
                 </small>
                 <p>{item.description}</p>
@@ -1016,10 +1160,16 @@ function ProjectsPanel({
 
 function NewsPanel({
   items,
+  businesses,
+  isSuperAdmin,
+  defaultDivisionId,
   onRefresh,
   onError,
 }: {
   items: NewsPost[];
+  businesses: BusinessDivision[];
+  isSuperAdmin: boolean;
+  defaultDivisionId: string | null;
   onRefresh: (msg: string) => Promise<void>;
   onError: (msg: string) => void;
 }) {
@@ -1030,6 +1180,7 @@ function NewsPanel({
     excerpt: '',
     body: '',
     published: true,
+    divisionId: defaultDivisionId || '',
   };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -1044,6 +1195,7 @@ function NewsPanel({
       excerpt: item.excerpt,
       body: item.body,
       published: item.published,
+      divisionId: item.divisionId || '',
     });
   };
 
@@ -1056,12 +1208,13 @@ function NewsPanel({
     e.preventDefault();
     setSaving(true);
     try {
+      const payload = { ...form, divisionId: form.divisionId || null };
       if (editingId) {
-        await adminApi.updateNews(editingId, form);
+        await adminApi.updateNews(editingId, payload);
         reset();
         await onRefresh('News post updated.');
       } else {
-        await adminApi.createNews(form);
+        await adminApi.createNews(payload);
         reset();
         await onRefresh('News post created.');
       }
@@ -1095,6 +1248,22 @@ function NewsPanel({
             onChange={(e) => setForm({ ...form, title: e.target.value })}
           />
         </label>
+        {isSuperAdmin && (
+          <label>
+            Business Division
+            <select
+              value={form.divisionId}
+              onChange={(e) => setForm({ ...form, divisionId: e.target.value })}
+            >
+              <option value="">Corporate-Wide</option>
+              {businesses.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="form-row-2">
           <label>
             Category *
@@ -1159,10 +1328,11 @@ function NewsPanel({
               <div>
                 <div className="row-head">
                   <b>{item.title}</b>
-                  <StatusBadge status={item.published ? 'ACTIVE' : 'PLANNED'} />
+                  <StatusBadge status={item.published ? 'ACTIVE' : 'IN_DEVELOPMENT'} />
                 </div>
                 <small>
-                  {item.category} · {item.published ? 'Published' : 'Draft'} ·{' '}
+                  {item.division?.name || 'Corporate'} · {item.category} ·{' '}
+                  {item.published ? 'Published' : 'Draft'} ·{' '}
                   {new Date(item.createdAt).toLocaleDateString()}
                 </small>
                 <p>{item.excerpt}</p>
@@ -1189,10 +1359,16 @@ function NewsPanel({
 
 function OpportunitiesPanel({
   items,
+  businesses,
+  isSuperAdmin,
+  defaultDivisionId,
   onRefresh,
   onError,
 }: {
   items: OpportunityItem[];
+  businesses: BusinessDivision[];
+  isSuperAdmin: boolean;
+  defaultDivisionId: string | null;
   onRefresh: (msg: string) => Promise<void>;
   onError: (msg: string) => void;
 }) {
@@ -1203,6 +1379,7 @@ function OpportunitiesPanel({
     details: '',
     status: 'OPEN' as OpportunityItem['status'],
     sortOrder: items.length + 1,
+    divisionId: defaultDivisionId || '',
   };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -1217,6 +1394,7 @@ function OpportunitiesPanel({
       details: item.details,
       status: item.status,
       sortOrder: item.sortOrder,
+      divisionId: item.divisionId || '',
     });
   };
 
@@ -1229,12 +1407,13 @@ function OpportunitiesPanel({
     e.preventDefault();
     setSaving(true);
     try {
+      const payload = { ...form, divisionId: form.divisionId || null };
       if (editingId) {
-        await adminApi.updateOpportunity(editingId, form);
+        await adminApi.updateOpportunity(editingId, payload);
         reset();
         await onRefresh('Opportunity updated.');
       } else {
-        await adminApi.createOpportunity(form);
+        await adminApi.createOpportunity(payload);
         reset();
         await onRefresh('Opportunity created.');
       }
@@ -1268,6 +1447,22 @@ function OpportunitiesPanel({
             onChange={(e) => setForm({ ...form, title: e.target.value })}
           />
         </label>
+        {isSuperAdmin && (
+          <label>
+            Business Division
+            <select
+              value={form.divisionId}
+              onChange={(e) => setForm({ ...form, divisionId: e.target.value })}
+            >
+              <option value="">Corporate / All Divisions</option>
+              {businesses.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="form-row-2">
           <label>
             Category *
@@ -1289,7 +1484,7 @@ function OpportunitiesPanel({
               }
             >
               <option value="OPEN">OPEN</option>
-              <option value="UPCOMING">UPCOMING</option>
+              <option value="OPEN_FOR_BOOKING">OPEN_FOR_BOOKING</option>
               <option value="CLOSED">CLOSED</option>
             </select>
           </label>
@@ -1345,7 +1540,9 @@ function OpportunitiesPanel({
                   <b>{item.title}</b>
                   <StatusBadge status={item.status} />
                 </div>
-                <small>{item.category}</small>
+                <small>
+                  {item.division?.name || 'Corporate'} · {item.category}
+                </small>
                 <p>{item.summary}</p>
               </div>
               <div className="row-actions">
@@ -1515,7 +1712,8 @@ function InquiriesPanel({
                   <StatusBadge status={inq.status} />
                 </div>
                 <small>
-                  From: {inq.name} ({inq.email})
+                  {inq.division?.name || 'Corporate'} · From: {inq.name} (
+                  {inq.email})
                   {inq.phone ? ` · ${inq.phone}` : ''}
                   {inq.company ? ` · ${inq.company}` : ''} ·{' '}
                   {new Date(inq.createdAt).toLocaleString()}
@@ -1548,6 +1746,203 @@ function InquiriesPanel({
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function UsersPanel({
+  items,
+  businesses,
+  currentAdminId,
+  onRefresh,
+  onError,
+}: {
+  items: AdminUser[];
+  businesses: BusinessDivision[];
+  currentAdminId: string;
+  onRefresh: (msg: string) => Promise<void>;
+  onError: (msg: string) => void;
+}) {
+  const emptyForm = {
+    name: '',
+    email: '',
+    password: '',
+    role: 'DIVISION_MANAGER' as AdminRole,
+    divisionId: businesses[0]?.id || '',
+  };
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
+
+  const startEdit = (user: AdminUser) => {
+    setEditingId(user.id);
+    setForm({
+      name: user.name,
+      email: user.email,
+      password: '',
+      role: user.role,
+      divisionId: user.divisionId || businesses[0]?.id || '',
+    });
+  };
+
+  const reset = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      if (editingId) {
+        await adminApi.updateUser(editingId, {
+          name: form.name,
+          role: form.role,
+          divisionId:
+            form.role === 'DIVISION_MANAGER' ? form.divisionId || null : null,
+          ...(form.password ? { password: form.password } : {}),
+        });
+        reset();
+        await onRefresh('Administrator account updated.');
+      } else {
+        await adminApi.createUser({
+          name: form.name,
+          email: form.email,
+          password: form.password,
+          role: form.role,
+          divisionId:
+            form.role === 'DIVISION_MANAGER' ? form.divisionId || null : null,
+        });
+        reset();
+        await onRefresh('Administrator account created.');
+      }
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Unable to save user');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id: string, name: string) => {
+    if (!window.confirm(`Remove administrator "${name}"?`)) return;
+    try {
+      await adminApi.deleteUser(id);
+      if (editingId === id) reset();
+      await onRefresh('Administrator removed.');
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Delete failed');
+    }
+  };
+
+  return (
+    <div className="admin-two-col">
+      <form className="admin-card admin-form" onSubmit={handleSubmit}>
+        <h3>{editingId ? 'Edit Administrator' : 'Add Division Manager / Admin'}</h3>
+        <label>
+          Full Name *
+          <input
+            required
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+          />
+        </label>
+        {!editingId && (
+          <label>
+            Email Address *
+            <input
+              type="email"
+              required
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+          </label>
+        )}
+        <label>
+          {editingId ? 'Reset Password (leave blank to keep current)' : 'Initial Password *'}
+          <input
+            type="password"
+            required={!editingId}
+            minLength={8}
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+            placeholder="Min 8 characters"
+          />
+        </label>
+        <label>
+          Access Role
+          <select
+            value={form.role}
+            onChange={(e) =>
+              setForm({ ...form, role: e.target.value as AdminRole })
+            }
+          >
+            <option value="DIVISION_MANAGER">DIVISION_MANAGER</option>
+            <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+          </select>
+        </label>
+        {form.role === 'DIVISION_MANAGER' && (
+          <label>
+            Assigned Business Division *
+            <select
+              required
+              value={form.divisionId}
+              onChange={(e) => setForm({ ...form, divisionId: e.target.value })}
+            >
+              {businesses.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <div className="form-actions-row">
+          <button className="btn-gold" type="submit" disabled={saving}>
+            <Plus size={15} /> {editingId ? 'Update Account' : 'Create Account'}
+          </button>
+          {editingId && (
+            <button type="button" className="btn-muted" onClick={reset}>
+              Cancel
+            </button>
+          )}
+        </div>
+      </form>
+
+      <div className="admin-card">
+        <h3>Administrators & Managers ({items.length})</h3>
+        <div className="admin-list">
+          {items.map((u) => (
+            <div className="admin-list-row" key={u.id}>
+              <div>
+                <div className="row-head">
+                  <b>{u.name}</b>
+                  <StatusBadge
+                    status={u.role === 'SUPER_ADMIN' ? 'ACTIVE' : 'ONGOING'}
+                  />
+                </div>
+                <small>
+                  {u.email} · {u.role}
+                  {u.division ? ` · ${u.division.name}` : ' · All Divisions'}
+                </small>
+              </div>
+              <div className="row-actions">
+                <button onClick={() => startEdit(u)} title="Edit">
+                  <Pencil size={15} />
+                </button>
+                {u.id !== currentAdminId && (
+                  <button
+                    className="danger"
+                    onClick={() => handleDelete(u.id, u.name)}
+                    title="Delete"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

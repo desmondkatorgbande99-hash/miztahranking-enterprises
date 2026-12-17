@@ -1,8 +1,10 @@
 node_modules/
 dist/
 .env
+.env.local
+.env.*.local
 server/.env
 *.log
 *.tsbuildinfo
 .DS_Store
-
+Thumbs.db

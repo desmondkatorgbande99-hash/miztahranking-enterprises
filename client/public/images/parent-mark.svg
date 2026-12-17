@@ -1,0 +1,13 @@
+<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="pgrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1426" />
+      <stop offset="100%" stop-color="#12203b" />
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="100" fill="url(#pgrad)" />
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#3df5a6" stroke-width="2" stroke-dasharray="12 6" />
+  <text x="50" y="105" text-anchor="middle" font-family="'Playfair Display', serif" font-size="56" fill="#eef2f6" font-weight="700" letter-spacing="-2">MR</text>
+  <path d="M 50 140 Q 100 170 150 140" fill="none" stroke="#3df5a6" stroke-width="3" stroke-linecap="round" />
+  <text x="100" y="172" text-anchor="middle" font-family="DM Sans" font-size="11" fill="#cbd6e4" letter-spacing="1">MIZTAHRANKING</text>
+</svg>

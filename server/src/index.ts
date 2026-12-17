@@ -3,6 +3,8 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cors from 'cors';
 import { publicRouter } from './routes/public.js';
 import { adminRouter } from './routes/admin.js';
+import { aiRouter } from './routes/ai.js';
+import { adminAiRouter } from './routes/adminAi.js';
 import { getJwtSecret } from './middleware/auth.js';
 
 getJwtSecret();
@@ -23,6 +25,8 @@ app.use(
     origin: CLIENT_URL.split(',').map((u) => u.trim()),
   }),
 );
+app.use('/api/ai', aiRouter);
+app.use('/api/admin/ai', adminAiRouter);
 app.use(express.json({ limit: '1mb' }));
 
 app.use('/api', publicRouter);

@@ -8,11 +8,14 @@ datasource db {
 }
 
 model AdminUser {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String            @id @default(cuid())
+  email        String            @unique
   passwordHash String
   name         String
-  createdAt    DateTime @default(now())
+  role         String            @default("SUPER_ADMIN")
+  divisionId   String?
+  division     BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  createdAt    DateTime          @default(now())
 }
 
 model SiteContent {
@@ -24,17 +27,27 @@ model SiteContent {
 }
 
 model BusinessDivision {
-  id          String    @id @default(cuid())
-  name        String
-  sector      String
-  tagline     String    @default("")
-  description String    @db.Text
-  status      String    @default("PLANNED")
-  iconKey     String    @default("building")
-  sortOrder   Int       @default(0)
-  services    Service[]
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id            String           @id @default(cuid())
+  slug          String?          @unique
+  name          String
+  sector        String
+  tagline       String           @default("")
+  description   String           @db.Text
+  websiteUrl    String           @default("")
+  status        String           @default("PLANNED")
+  iconKey       String           @default("building")
+  sortOrder     Int              @default(0)
+  services      Service[]
+  projects      Project[]
+  newsPosts     NewsPost[]
+  opportunities Opportunity[]
+  inquiries     ContactInquiry[]
+  admins        AdminUser[]
+  aiConfig      AiAssistantConfig?
+  aiKnowledge   AiKnowledgeDoc[]
+  aiConvos      AiConversation[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 }
 
 model Service {
@@ -51,50 +64,116 @@ model Service {
 }
 
 model Project {
-  id          String   @id @default(cuid())
+  id          String            @id @default(cuid())
   title       String
-  sector      String   @default("Digital Technology")
-  location    String   @default("Nigeria")
-  year        String   @default("2026")
-  description String   @db.Text
-  status      String   @default("ONGOING")
-  featured    Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  sector      String            @default("Digital Technology")
+  location    String            @default("Nigeria")
+  year        String            @default("2026")
+  description String            @db.Text
+  status      String            @default("ONGOING")
+  featured    Boolean           @default(false)
+  divisionId  String?
+  division    BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 }
 
 model NewsPost {
-  id        String   @id @default(cuid())
-  title     String
-  slug      String   @unique
-  category  String   @default("Announcement")
-  excerpt   String   @db.Text
-  body      String   @db.Text
-  published Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String            @id @default(cuid())
+  title      String
+  slug       String            @unique
+  category   String            @default("Announcement")
+  excerpt    String            @db.Text
+  body       String            @db.Text
+  published  Boolean           @default(false)
+  divisionId String?
+  division   BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
 }
 
 model Opportunity {
-  id          String   @id @default(cuid())
-  title       String
-  category    String   @default("Partnership")
-  summary     String   @db.Text
-  details     String   @db.Text
-  status      String   @default("OPEN")
-  sortOrder   Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id         String            @id @default(cuid())
+  title      String
+  category   String            @default("Partnership")
+  summary    String            @db.Text
+  details    String            @db.Text
+  status     String            @default("OPEN")
+  sortOrder  Int               @default(0)
+  divisionId String?
+  division   BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
 }
 
 model ContactInquiry {
-  id        String   @id @default(cuid())
-  name      String
-  email     String
-  phone     String   @default("")
-  company   String   @default("")
-  subject   String
-  message   String   @db.Text
-  status    String   @default("NEW")
-  createdAt DateTime @default(now())
+  id         String            @id @default(cuid())
+  name       String
+  email      String
+  phone      String            @default("")
+  company    String            @default("")
+  subject    String
+  message    String            @db.Text
+  status     String            @default("NEW")
+  divisionId String?
+  division   BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  createdAt  DateTime          @default(now())
+}
+
+model AiAssistantConfig {
+  id               String            @id @default(cuid())
+  slug             String            @unique
+  name             String
+  subtitle         String            @default("")
+  enabled          Boolean           @default(true)
+  voiceEnabled     Boolean           @default(true)
+  greeting         String            @db.Text
+  systemPrompt     String            @db.Text
+  suggestedPrompts String            @default("[]") @db.Text
+  divisionId       String?           @unique
+  division         BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model AiKnowledgeDoc {
+  id            String            @id @default(cuid())
+  title         String
+  category      String            @default("FAQ")
+  content       String            @db.Text
+  keywords      String            @default("")
+  active        Boolean           @default(true)
+  assistantSlug String            @default("corporate")
+  divisionId    String?
+  division      BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model AiConversation {
+  id            String            @id @default(cuid())
+  assistantSlug String
+  divisionId    String?
+  division      BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  sessionKey    String            @default("")
+  visitorName   String            @default("")
+  visitorEmail  String            @default("")
+  channel       String            @default("web")
+  handedOver    Boolean           @default(false)
+  inquiryId     String?
+  messages      AiMessage[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model AiMessage {
+  id             String         @id @default(cuid())
+  conversationId String
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  content        String         @db.Text
+  viaVoice       Boolean        @default(false)
+  unanswered     Boolean        @default(false)
+  provider       String         @default("")
+  createdAt      DateTime       @default(now())
 }

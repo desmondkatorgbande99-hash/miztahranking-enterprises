@@ -6,6 +6,7 @@ import { prisma } from '../lib/prisma.js';
 import {
   getJwtSecret,
   requireAuth,
+  requireSuperAdmin,
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
@@ -26,7 +27,8 @@ function parseBody<T>(
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     res.status(400).json({
-      message: parsed.error.issues[0]?.message || 'Please check the submitted fields',
+      message:
+        parsed.error.issues[0]?.message || 'Please check the submitted fields',
     });
     return null;
   }
@@ -42,12 +44,33 @@ function slugify(input: string): string {
     .slice(0, 80);
 }
 
-async function ensureUniqueSlug(base: string, excludeId?: string): Promise<string> {
+async function ensureUniquePostSlug(
+  base: string,
+  excludeId?: string,
+): Promise<string> {
   const cleanBase = slugify(base) || `post-${Date.now()}`;
   let candidate = cleanBase;
   let counter = 2;
   while (true) {
-    const existing = await prisma.newsPost.findUnique({ where: { slug: candidate } });
+    const existing = await prisma.newsPost.findUnique({
+      where: { slug: candidate },
+    });
+    if (!existing || existing.id === excludeId) return candidate;
+    candidate = `${cleanBase}-${counter++}`;
+  }
+}
+
+async function ensureUniqueDivisionSlug(
+  base: string,
+  excludeId?: string,
+): Promise<string> {
+  const cleanBase = slugify(base) || `division-${Date.now()}`;
+  let candidate = cleanBase;
+  let counter = 2;
+  while (true) {
+    const existing = await prisma.businessDivision.findUnique({
+      where: { slug: candidate },
+    });
     if (!existing || existing.id === excludeId) return candidate;
     candidate = `${cleanBase}-${counter++}`;
   }
@@ -60,6 +83,31 @@ function isNotFoundError(err: unknown): boolean {
     'code' in err &&
     (err as { code?: string }).code === 'P2025'
   );
+}
+
+function getScopeFilter(req: AuthenticatedRequest): { divisionId?: string } {
+  if (req.admin?.role === 'DIVISION_MANAGER') {
+    return { divisionId: req.admin.divisionId || '__unassigned__' };
+  }
+  return {};
+}
+
+function resolveWriteDivisionId(
+  req: AuthenticatedRequest,
+  requested?: string | null,
+): string | null {
+  if (req.admin?.role === 'DIVISION_MANAGER') {
+    return req.admin.divisionId;
+  }
+  return requested || null;
+}
+
+function canAccessRecord(
+  req: AuthenticatedRequest,
+  recordDivisionId: string | null,
+): boolean {
+  if (req.admin?.role === 'SUPER_ADMIN') return true;
+  return Boolean(req.admin?.divisionId && recordDivisionId === req.admin.divisionId);
 }
 
 adminRouter.post('/login', loginLimiter, async (req, res, next) => {
@@ -76,6 +124,7 @@ adminRouter.post('/login', loginLimiter, async (req, res, next) => {
 
     const user = await prisma.adminUser.findUnique({
       where: { email: data.email.toLowerCase() },
+      include: { division: { select: { id: true, name: true, slug: true } } },
     });
     if (!user || !(await bcrypt.compare(data.password, user.passwordHash))) {
       return res.status(401).json({ message: 'Email or password is incorrect' });
@@ -87,7 +136,14 @@ adminRouter.post('/login', loginLimiter, async (req, res, next) => {
 
     return res.json({
       token,
-      admin: { id: user.id, name: user.name, email: user.email },
+      admin: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        divisionId: user.divisionId,
+        division: user.division,
+      },
     });
   } catch (err) {
     return next(err);
@@ -99,8 +155,16 @@ adminRouter.use(requireAuth);
 adminRouter.get('/me', async (req: AuthenticatedRequest, res, next) => {
   try {
     const user = await prisma.adminUser.findUnique({
-      where: { id: req.admin!.sub },
-      select: { id: true, name: true, email: true, createdAt: true },
+      where: { id: req.admin!.id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        divisionId: true,
+        division: { select: { id: true, name: true, slug: true } },
+        createdAt: true,
+      },
     });
     if (!user) return res.status(404).json({ message: 'Administrator not found' });
     return res.json(user);
@@ -126,7 +190,7 @@ adminRouter.post(
       if (!data) return;
 
       const user = await prisma.adminUser.findUnique({
-        where: { id: req.admin!.sub },
+        where: { id: req.admin!.id },
       });
       if (!user || !(await bcrypt.compare(data.currentPassword, user.passwordHash))) {
         return res.status(400).json({ message: 'Current password is incorrect' });
@@ -144,8 +208,9 @@ adminRouter.post(
   },
 );
 
-adminRouter.get('/overview', async (_req, res, next) => {
+adminRouter.get('/overview', async (req: AuthenticatedRequest, res, next) => {
   try {
+    const scope = getScopeFilter(req);
     const [
       businesses,
       services,
@@ -157,17 +222,23 @@ adminRouter.get('/overview', async (_req, res, next) => {
       newInquiries,
       recentInquiries,
     ] = await Promise.all([
-      prisma.businessDivision.count(),
-      prisma.service.count(),
-      prisma.project.count(),
-      prisma.newsPost.count(),
-      prisma.newsPost.count({ where: { published: true } }),
-      prisma.opportunity.count(),
-      prisma.contactInquiry.count(),
-      prisma.contactInquiry.count({ where: { status: 'NEW' } }),
+      req.admin?.role === 'DIVISION_MANAGER'
+        ? prisma.businessDivision.count({
+            where: { id: req.admin.divisionId || '__none__' },
+          })
+        : prisma.businessDivision.count(),
+      prisma.service.count({ where: scope }),
+      prisma.project.count({ where: scope }),
+      prisma.newsPost.count({ where: scope }),
+      prisma.newsPost.count({ where: { ...scope, published: true } }),
+      prisma.opportunity.count({ where: scope }),
+      prisma.contactInquiry.count({ where: scope }),
+      prisma.contactInquiry.count({ where: { ...scope, status: 'NEW' } }),
       prisma.contactInquiry.findMany({
+        where: scope,
         orderBy: { createdAt: 'desc' },
         take: 5,
+        include: { division: { select: { id: true, name: true, slug: true } } },
       }),
     ]);
 
@@ -189,12 +260,23 @@ adminRouter.get('/overview', async (_req, res, next) => {
   }
 });
 
-// --- Business Divisions ---
+// --- Business Divisions (read all for dropdowns; mutations Super Admin only) ---
 const divisionSchema = z.object({
   name: z.string().trim().min(2).max(120),
+  slug: z.string().trim().max(100).optional().default(''),
   sector: z.string().trim().min(2).max(120),
   tagline: z.string().trim().max(180).optional().default(''),
   description: z.string().trim().min(10).max(2000),
+  websiteUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .refine(
+      (val) => !val || /^https?:\/\/.+/i.test(val),
+      'Website URL must start with http:// or https://',
+    )
+    .optional()
+    .default(''),
   status: z.enum(['ACTIVE', 'PLANNED']).default('PLANNED'),
   iconKey: z
     .enum(['code', 'scissors', 'sprout', 'building', 'briefcase', 'globe'])
@@ -214,24 +296,31 @@ adminRouter.get('/businesses', async (_req, res, next) => {
   }
 });
 
-adminRouter.post('/businesses', async (req, res, next) => {
+adminRouter.post('/businesses', requireSuperAdmin, async (req, res, next) => {
   try {
     const data = parseBody(divisionSchema, req.body, res);
     if (!data) return;
-    res.status(201).json(await prisma.businessDivision.create({ data }));
+    const slug = await ensureUniqueDivisionSlug(data.slug || data.name);
+    res.status(201).json(
+      await prisma.businessDivision.create({
+        data: { ...data, slug },
+      }),
+    );
   } catch (err) {
     next(err);
   }
 });
 
-adminRouter.put('/businesses/:id', async (req, res, next) => {
+adminRouter.put('/businesses/:id', requireSuperAdmin, async (req, res, next) => {
   try {
     const data = parseBody(divisionSchema, req.body, res);
     if (!data) return;
+    const id = String(req.params.id);
+    const slug = await ensureUniqueDivisionSlug(data.slug || data.name, id);
     res.json(
       await prisma.businessDivision.update({
-        where: { id: String(req.params.id) },
-        data,
+        where: { id },
+        data: { ...data, slug },
       }),
     );
   } catch (err) {
@@ -242,17 +331,23 @@ adminRouter.put('/businesses/:id', async (req, res, next) => {
   }
 });
 
-adminRouter.delete('/businesses/:id', async (req, res, next) => {
-  try {
-    await prisma.businessDivision.delete({ where: { id: String(req.params.id) } });
-    res.status(204).send();
-  } catch (err) {
-    if (isNotFoundError(err)) {
-      return res.status(404).json({ message: 'Business division not found' });
+adminRouter.delete(
+  '/businesses/:id',
+  requireSuperAdmin,
+  async (req, res, next) => {
+    try {
+      await prisma.businessDivision.delete({
+        where: { id: String(req.params.id) },
+      });
+      res.status(204).send();
+    } catch (err) {
+      if (isNotFoundError(err)) {
+        return res.status(404).json({ message: 'Business division not found' });
+      }
+      return next(err);
     }
-    return next(err);
-  }
-});
+  },
+);
 
 // --- Services ---
 const serviceSchema = z.object({
@@ -264,12 +359,13 @@ const serviceSchema = z.object({
   divisionId: z.string().trim().optional().nullable(),
 });
 
-adminRouter.get('/services', async (_req, res, next) => {
+adminRouter.get('/services', async (req: AuthenticatedRequest, res, next) => {
   try {
     res.json(
       await prisma.service.findMany({
+        where: getScopeFilter(req),
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-        include: { division: { select: { id: true, name: true } } },
+        include: { division: { select: { id: true, name: true, slug: true } } },
       }),
     );
   } catch (err) {
@@ -277,14 +373,17 @@ adminRouter.get('/services', async (_req, res, next) => {
   }
 });
 
-adminRouter.post('/services', async (req, res, next) => {
+adminRouter.post('/services', async (req: AuthenticatedRequest, res, next) => {
   try {
     const data = parseBody(serviceSchema, req.body, res);
     if (!data) return;
     res.status(201).json(
       await prisma.service.create({
-        data: { ...data, divisionId: data.divisionId || null },
-        include: { division: { select: { id: true, name: true } } },
+        data: {
+          ...data,
+          divisionId: resolveWriteDivisionId(req, data.divisionId),
+        },
+        include: { division: { select: { id: true, name: true, slug: true } } },
       }),
     );
   } catch (err) {
@@ -292,36 +391,49 @@ adminRouter.post('/services', async (req, res, next) => {
   }
 });
 
-adminRouter.put('/services/:id', async (req, res, next) => {
+adminRouter.put('/services/:id', async (req: AuthenticatedRequest, res, next) => {
   try {
     const data = parseBody(serviceSchema, req.body, res);
     if (!data) return;
+    const id = String(req.params.id);
+    const existing = await prisma.service.findUnique({ where: { id } });
+    if (!existing) return res.status(404).json({ message: 'Service not found' });
+    if (!canAccessRecord(req, existing.divisionId)) {
+      return res.status(403).json({ message: 'Not permitted for this division' });
+    }
+
     res.json(
       await prisma.service.update({
-        where: { id: String(req.params.id) },
-        data: { ...data, divisionId: data.divisionId || null },
-        include: { division: { select: { id: true, name: true } } },
+        where: { id },
+        data: {
+          ...data,
+          divisionId: resolveWriteDivisionId(req, data.divisionId),
+        },
+        include: { division: { select: { id: true, name: true, slug: true } } },
       }),
     );
   } catch (err) {
-    if (isNotFoundError(err)) {
-      return res.status(404).json({ message: 'Service not found' });
-    }
     return next(err);
   }
 });
 
-adminRouter.delete('/services/:id', async (req, res, next) => {
-  try {
-    await prisma.service.delete({ where: { id: String(req.params.id) } });
-    res.status(204).send();
-  } catch (err) {
-    if (isNotFoundError(err)) {
-      return res.status(404).json({ message: 'Service not found' });
+adminRouter.delete(
+  '/services/:id',
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const id = String(req.params.id);
+      const existing = await prisma.service.findUnique({ where: { id } });
+      if (!existing) return res.status(404).json({ message: 'Service not found' });
+      if (!canAccessRecord(req, existing.divisionId)) {
+        return res.status(403).json({ message: 'Not permitted for this division' });
+      }
+      await prisma.service.delete({ where: { id } });
+      res.status(204).send();
+    } catch (err) {
+      return next(err);
     }
-    return next(err);
-  }
-});
+  },
+);
 
 // --- Projects ---
 const projectSchema = z.object({
@@ -332,13 +444,16 @@ const projectSchema = z.object({
   description: z.string().trim().min(10).max(3000),
   status: z.enum(['COMPLETED', 'ONGOING', 'PLANNED']).default('ONGOING'),
   featured: z.boolean().default(false),
+  divisionId: z.string().trim().optional().nullable(),
 });
 
-adminRouter.get('/projects', async (_req, res, next) => {
+adminRouter.get('/projects', async (req: AuthenticatedRequest, res, next) => {
   try {
     res.json(
       await prisma.project.findMany({
+        where: getScopeFilter(req),
         orderBy: [{ featured: 'desc' }, { createdAt: 'desc' }],
+        include: { division: { select: { id: true, name: true, slug: true } } },
       }),
     );
   } catch (err) {
@@ -346,45 +461,67 @@ adminRouter.get('/projects', async (_req, res, next) => {
   }
 });
 
-adminRouter.post('/projects', async (req, res, next) => {
+adminRouter.post('/projects', async (req: AuthenticatedRequest, res, next) => {
   try {
     const data = parseBody(projectSchema, req.body, res);
     if (!data) return;
-    res.status(201).json(await prisma.project.create({ data }));
+    res.status(201).json(
+      await prisma.project.create({
+        data: {
+          ...data,
+          divisionId: resolveWriteDivisionId(req, data.divisionId),
+        },
+        include: { division: { select: { id: true, name: true, slug: true } } },
+      }),
+    );
   } catch (err) {
     next(err);
   }
 });
 
-adminRouter.put('/projects/:id', async (req, res, next) => {
+adminRouter.put('/projects/:id', async (req: AuthenticatedRequest, res, next) => {
   try {
     const data = parseBody(projectSchema, req.body, res);
     if (!data) return;
+    const id = String(req.params.id);
+    const existing = await prisma.project.findUnique({ where: { id } });
+    if (!existing) return res.status(404).json({ message: 'Project not found' });
+    if (!canAccessRecord(req, existing.divisionId)) {
+      return res.status(403).json({ message: 'Not permitted for this division' });
+    }
+
     res.json(
       await prisma.project.update({
-        where: { id: String(req.params.id) },
-        data,
+        where: { id },
+        data: {
+          ...data,
+          divisionId: resolveWriteDivisionId(req, data.divisionId),
+        },
+        include: { division: { select: { id: true, name: true, slug: true } } },
       }),
     );
   } catch (err) {
-    if (isNotFoundError(err)) {
-      return res.status(404).json({ message: 'Project not found' });
-    }
     return next(err);
   }
 });
 
-adminRouter.delete('/projects/:id', async (req, res, next) => {
-  try {
-    await prisma.project.delete({ where: { id: String(req.params.id) } });
-    res.status(204).send();
-  } catch (err) {
-    if (isNotFoundError(err)) {
-      return res.status(404).json({ message: 'Project not found' });
+adminRouter.delete(
+  '/projects/:id',
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const id = String(req.params.id);
+      const existing = await prisma.project.findUnique({ where: { id } });
+      if (!existing) return res.status(404).json({ message: 'Project not found' });
+      if (!canAccessRecord(req, existing.divisionId)) {
+        return res.status(403).json({ message: 'Not permitted for this division' });
+      }
+      await prisma.project.delete({ where: { id } });
+      res.status(204).send();
+    } catch (err) {
+      return next(err);
     }
-    return next(err);
-  }
-});
+  },
+);
 
 // --- News & Updates ---
 const newsSchema = z.object({
@@ -394,24 +531,16 @@ const newsSchema = z.object({
   excerpt: z.string().trim().min(10).max(600),
   body: z.string().trim().min(15).max(10000),
   published: z.boolean().default(false),
+  divisionId: z.string().trim().optional().nullable(),
 });
 
-adminRouter.get('/news', async (_req, res, next) => {
+adminRouter.get('/news', async (req: AuthenticatedRequest, res, next) => {
   try {
-    res.json(await prisma.newsPost.findMany({ orderBy: { createdAt: 'desc' } }));
-  } catch (err) {
-    next(err);
-  }
-});
-
-adminRouter.post('/news', async (req, res, next) => {
-  try {
-    const data = parseBody(newsSchema, req.body, res);
-    if (!data) return;
-    const slug = await ensureUniqueSlug(data.slug || data.title);
-    res.status(201).json(
-      await prisma.newsPost.create({
-        data: { ...data, slug },
+    res.json(
+      await prisma.newsPost.findMany({
+        where: getScopeFilter(req),
+        orderBy: { createdAt: 'desc' },
+        include: { division: { select: { id: true, name: true, slug: true } } },
       }),
     );
   } catch (err) {
@@ -419,34 +548,65 @@ adminRouter.post('/news', async (req, res, next) => {
   }
 });
 
-adminRouter.put('/news/:id', async (req, res, next) => {
+adminRouter.post('/news', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const data = parseBody(newsSchema, req.body, res);
+    if (!data) return;
+    const slug = await ensureUniquePostSlug(data.slug || data.title);
+    res.status(201).json(
+      await prisma.newsPost.create({
+        data: {
+          ...data,
+          slug,
+          divisionId: resolveWriteDivisionId(req, data.divisionId),
+        },
+        include: { division: { select: { id: true, name: true, slug: true } } },
+      }),
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/news/:id', async (req: AuthenticatedRequest, res, next) => {
   try {
     const data = parseBody(newsSchema, req.body, res);
     if (!data) return;
     const id = String(req.params.id);
-    const slug = await ensureUniqueSlug(data.slug || data.title, id);
+    const existing = await prisma.newsPost.findUnique({ where: { id } });
+    if (!existing) return res.status(404).json({ message: 'News post not found' });
+    if (!canAccessRecord(req, existing.divisionId)) {
+      return res.status(403).json({ message: 'Not permitted for this division' });
+    }
+
+    const slug = await ensureUniquePostSlug(data.slug || data.title, id);
     res.json(
       await prisma.newsPost.update({
         where: { id },
-        data: { ...data, slug },
+        data: {
+          ...data,
+          slug,
+          divisionId: resolveWriteDivisionId(req, data.divisionId),
+        },
+        include: { division: { select: { id: true, name: true, slug: true } } },
       }),
     );
   } catch (err) {
-    if (isNotFoundError(err)) {
-      return res.status(404).json({ message: 'News post not found' });
-    }
     return next(err);
   }
 });
 
-adminRouter.delete('/news/:id', async (req, res, next) => {
+adminRouter.delete('/news/:id', async (req: AuthenticatedRequest, res, next) => {
   try {
-    await prisma.newsPost.delete({ where: { id: String(req.params.id) } });
+    const id = String(req.params.id);
+    const existing = await prisma.newsPost.findUnique({ where: { id } });
+    if (!existing) return res.status(404).json({ message: 'News post not found' });
+    if (!canAccessRecord(req, existing.divisionId)) {
+      return res.status(403).json({ message: 'Not permitted for this division' });
+    }
+    await prisma.newsPost.delete({ where: { id } });
     res.status(204).send();
   } catch (err) {
-    if (isNotFoundError(err)) {
-      return res.status(404).json({ message: 'News post not found' });
-    }
     return next(err);
   }
 });
@@ -459,136 +619,380 @@ const opportunitySchema = z.object({
   details: z.string().trim().min(10).max(4000),
   status: z.enum(['OPEN', 'UPCOMING', 'CLOSED']).default('OPEN'),
   sortOrder: z.coerce.number().int().min(0).max(999).default(0),
+  divisionId: z.string().trim().optional().nullable(),
 });
 
-adminRouter.get('/opportunities', async (_req, res, next) => {
-  try {
-    res.json(
-      await prisma.opportunity.findMany({
-        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
-      }),
-    );
-  } catch (err) {
-    next(err);
-  }
-});
-
-adminRouter.post('/opportunities', async (req, res, next) => {
-  try {
-    const data = parseBody(opportunitySchema, req.body, res);
-    if (!data) return;
-    res.status(201).json(await prisma.opportunity.create({ data }));
-  } catch (err) {
-    next(err);
-  }
-});
-
-adminRouter.put('/opportunities/:id', async (req, res, next) => {
-  try {
-    const data = parseBody(opportunitySchema, req.body, res);
-    if (!data) return;
-    res.json(
-      await prisma.opportunity.update({
-        where: { id: String(req.params.id) },
-        data,
-      }),
-    );
-  } catch (err) {
-    if (isNotFoundError(err)) {
-      return res.status(404).json({ message: 'Opportunity not found' });
+adminRouter.get(
+  '/opportunities',
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      res.json(
+        await prisma.opportunity.findMany({
+          where: getScopeFilter(req),
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+          include: {
+            division: { select: { id: true, name: true, slug: true } },
+          },
+        }),
+      );
+    } catch (err) {
+      next(err);
     }
-    return next(err);
-  }
-});
+  },
+);
 
-adminRouter.delete('/opportunities/:id', async (req, res, next) => {
-  try {
-    await prisma.opportunity.delete({ where: { id: String(req.params.id) } });
-    res.status(204).send();
-  } catch (err) {
-    if (isNotFoundError(err)) {
-      return res.status(404).json({ message: 'Opportunity not found' });
+adminRouter.post(
+  '/opportunities',
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const data = parseBody(opportunitySchema, req.body, res);
+      if (!data) return;
+      res.status(201).json(
+        await prisma.opportunity.create({
+          data: {
+            ...data,
+            divisionId: resolveWriteDivisionId(req, data.divisionId),
+          },
+          include: {
+            division: { select: { id: true, name: true, slug: true } },
+          },
+        }),
+      );
+    } catch (err) {
+      next(err);
     }
-    return next(err);
-  }
-});
+  },
+);
 
-// --- Site Content ---
-adminRouter.get('/site-content', async (_req, res, next) => {
-  try {
-    res.json(await prisma.siteContent.findMany({ orderBy: { key: 'asc' } }));
-  } catch (err) {
-    next(err);
-  }
-});
+adminRouter.put(
+  '/opportunities/:id',
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const data = parseBody(opportunitySchema, req.body, res);
+      if (!data) return;
+      const id = String(req.params.id);
+      const existing = await prisma.opportunity.findUnique({ where: { id } });
+      if (!existing) {
+        return res.status(404).json({ message: 'Opportunity not found' });
+      }
+      if (!canAccessRecord(req, existing.divisionId)) {
+        return res
+          .status(403)
+          .json({ message: 'Not permitted for this division' });
+      }
 
-adminRouter.put('/site-content/:key', async (req, res, next) => {
-  try {
-    const data = parseBody(
-      z.object({
-        title: z.string().trim().min(2).max(140),
-        body: z.string().trim().min(2).max(5000),
-      }),
-      req.body,
-      res,
-    );
-    if (!data) return;
+      res.json(
+        await prisma.opportunity.update({
+          where: { id },
+          data: {
+            ...data,
+            divisionId: resolveWriteDivisionId(req, data.divisionId),
+          },
+          include: {
+            division: { select: { id: true, name: true, slug: true } },
+          },
+        }),
+      );
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
 
-    const key = String(req.params.key);
-    res.json(
-      await prisma.siteContent.upsert({
-        where: { key },
-        update: data,
-        create: { key, ...data },
-      }),
-    );
-  } catch (err) {
-    next(err);
-  }
-});
+adminRouter.delete(
+  '/opportunities/:id',
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const id = String(req.params.id);
+      const existing = await prisma.opportunity.findUnique({ where: { id } });
+      if (!existing) {
+        return res.status(404).json({ message: 'Opportunity not found' });
+      }
+      if (!canAccessRecord(req, existing.divisionId)) {
+        return res
+          .status(403)
+          .json({ message: 'Not permitted for this division' });
+      }
+      await prisma.opportunity.delete({ where: { id } });
+      res.status(204).send();
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// --- Site Content (Super Admin only) ---
+adminRouter.get(
+  '/site-content',
+  requireSuperAdmin,
+  async (_req, res, next) => {
+    try {
+      res.json(await prisma.siteContent.findMany({ orderBy: { key: 'asc' } }));
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.put(
+  '/site-content/:key',
+  requireSuperAdmin,
+  async (req, res, next) => {
+    try {
+      const data = parseBody(
+        z.object({
+          title: z.string().trim().min(2).max(140),
+          body: z.string().trim().min(2).max(5000),
+        }),
+        req.body,
+        res,
+      );
+      if (!data) return;
+
+      const key = String(req.params.key);
+      res.json(
+        await prisma.siteContent.upsert({
+          where: { key },
+          update: data,
+          create: { key, ...data },
+        }),
+      );
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 // --- Contact Inquiries ---
-adminRouter.get('/inquiries', async (_req, res, next) => {
+adminRouter.get('/inquiries', async (req: AuthenticatedRequest, res, next) => {
   try {
     res.json(
-      await prisma.contactInquiry.findMany({ orderBy: { createdAt: 'desc' } }),
+      await prisma.contactInquiry.findMany({
+        where: getScopeFilter(req),
+        orderBy: { createdAt: 'desc' },
+        include: { division: { select: { id: true, name: true, slug: true } } },
+      }),
     );
   } catch (err) {
     next(err);
   }
 });
 
-adminRouter.patch('/inquiries/:id', async (req, res, next) => {
-  try {
-    const data = parseBody(
-      z.object({ status: z.enum(['NEW', 'IN_PROGRESS', 'RESOLVED']) }),
-      req.body,
-      res,
-    );
-    if (!data) return;
+adminRouter.patch(
+  '/inquiries/:id',
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const data = parseBody(
+        z.object({ status: z.enum(['NEW', 'IN_PROGRESS', 'RESOLVED']) }),
+        req.body,
+        res,
+      );
+      if (!data) return;
+      const id = String(req.params.id);
+      const existing = await prisma.contactInquiry.findUnique({ where: { id } });
+      if (!existing) {
+        return res.status(404).json({ message: 'Inquiry not found' });
+      }
+      if (!canAccessRecord(req, existing.divisionId)) {
+        return res
+          .status(403)
+          .json({ message: 'Not permitted for this division' });
+      }
 
+      res.json(
+        await prisma.contactInquiry.update({
+          where: { id },
+          data: { status: data.status },
+          include: { division: { select: { id: true, name: true, slug: true } } },
+        }),
+      );
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+adminRouter.delete(
+  '/inquiries/:id',
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const id = String(req.params.id);
+      const existing = await prisma.contactInquiry.findUnique({ where: { id } });
+      if (!existing) {
+        return res.status(404).json({ message: 'Inquiry not found' });
+      }
+      if (!canAccessRecord(req, existing.divisionId)) {
+        return res
+          .status(403)
+          .json({ message: 'Not permitted for this division' });
+      }
+      await prisma.contactInquiry.delete({ where: { id } });
+      res.status(204).send();
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// --- Admin User Management (Super Admin only) ---
+const createAdminUserSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(160),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+  role: z.enum(['SUPER_ADMIN', 'DIVISION_MANAGER']).default('DIVISION_MANAGER'),
+  divisionId: z.string().trim().optional().nullable(),
+});
+
+const updateAdminUserSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  role: z.enum(['SUPER_ADMIN', 'DIVISION_MANAGER']),
+  divisionId: z.string().trim().optional().nullable(),
+  password: z.string().min(8).optional().or(z.literal('')),
+});
+
+adminRouter.get('/users', requireSuperAdmin, async (_req, res, next) => {
+  try {
     res.json(
-      await prisma.contactInquiry.update({
-        where: { id: String(req.params.id) },
-        data: { status: data.status },
+      await prisma.adminUser.findMany({
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          divisionId: true,
+          division: { select: { id: true, name: true, slug: true } },
+          createdAt: true,
+        },
       }),
     );
   } catch (err) {
-    if (isNotFoundError(err)) {
-      return res.status(404).json({ message: 'Inquiry not found' });
+    next(err);
+  }
+});
+
+adminRouter.post('/users', requireSuperAdmin, async (req, res, next) => {
+  try {
+    const data = parseBody(createAdminUserSchema, req.body, res);
+    if (!data) return;
+
+    if (data.role === 'DIVISION_MANAGER' && !data.divisionId) {
+      return res.status(400).json({
+        message: 'Please select a business division for a Division Manager.',
+      });
     }
+
+    const email = data.email.toLowerCase();
+    const exists = await prisma.adminUser.findUnique({ where: { email } });
+    if (exists) {
+      return res.status(409).json({
+        message: 'An administrator with that email already exists.',
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(data.password, 12);
+    const created = await prisma.adminUser.create({
+      data: {
+        name: data.name,
+        email,
+        passwordHash,
+        role: data.role,
+        divisionId: data.role === 'DIVISION_MANAGER' ? data.divisionId : null,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        divisionId: true,
+        division: { select: { id: true, name: true, slug: true } },
+        createdAt: true,
+      },
+    });
+    return res.status(201).json(created);
+  } catch (err) {
     return next(err);
   }
 });
 
-adminRouter.delete('/inquiries/:id', async (req, res, next) => {
-  try {
-    await prisma.contactInquiry.delete({ where: { id: String(req.params.id) } });
-    res.status(204).send();
-  } catch (err) {
-    if (isNotFoundError(err)) {
-      return res.status(404).json({ message: 'Inquiry not found' });
+adminRouter.put(
+  '/users/:id',
+  requireSuperAdmin,
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const data = parseBody(updateAdminUserSchema, req.body, res);
+      if (!data) return;
+      const id = String(req.params.id);
+
+      if (data.role === 'DIVISION_MANAGER' && !data.divisionId) {
+        return res.status(400).json({
+          message: 'Please select a business division for a Division Manager.',
+        });
+      }
+
+      if (id === req.admin!.id && data.role !== 'SUPER_ADMIN') {
+        return res.status(400).json({
+          message: 'You cannot demote your own active Super Admin account.',
+        });
+      }
+
+      const updateData: {
+        name: string;
+        role: string;
+        divisionId: string | null;
+        passwordHash?: string;
+      } = {
+        name: data.name,
+        role: data.role,
+        divisionId:
+          data.role === 'DIVISION_MANAGER' ? data.divisionId || null : null,
+      };
+
+      if (data.password) {
+        updateData.passwordHash = await bcrypt.hash(data.password, 12);
+      }
+
+      const updated = await prisma.adminUser.update({
+        where: { id },
+        data: updateData,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          divisionId: true,
+          division: { select: { id: true, name: true, slug: true } },
+          createdAt: true,
+        },
+      });
+      return res.json(updated);
+    } catch (err) {
+      if (isNotFoundError(err)) {
+        return res.status(404).json({ message: 'Administrator not found' });
+      }
+      return next(err);
     }
-    return next(err);
-  }
-});
+  },
+);
+
+adminRouter.delete(
+  '/users/:id',
+  requireSuperAdmin,
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const id = String(req.params.id);
+      if (id === req.admin!.id) {
+        return res
+          .status(400)
+          .json({ message: 'You cannot delete your own active account.' });
+      }
+      await prisma.adminUser.delete({ where: { id } });
+      return res.status(204).send();
+    } catch (err) {
+      if (isNotFoundError(err)) {
+        return res.status(404).json({ message: 'Administrator not found' });
+      }
+      return next(err);
+    }
+  },
+);

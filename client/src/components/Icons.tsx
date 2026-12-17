@@ -33,12 +33,12 @@ export function DivisionIcon({
 
 const STATUS_LABELS: Record<string, string> = {
   ACTIVE: 'Active Division',
-  PLANNED: 'Planned Venture',
-  AVAILABLE: 'Available',
+  PLANNED: 'In Development',
+  AVAILABLE: 'Operational',
   ONGOING: 'Ongoing',
   COMPLETED: 'Completed',
   OPEN: 'Open',
-  UPCOMING: 'Upcoming',
+  UPCOMING: 'Accepting Enquiries',
   CLOSED: 'Closed',
   NEW: 'New',
   IN_PROGRESS: 'In Progress',

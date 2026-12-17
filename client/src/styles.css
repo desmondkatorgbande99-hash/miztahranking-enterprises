@@ -89,13 +89,20 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
+  overflow-x: clip;
   background: var(--surface-page);
   color: var(--text-primary);
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.site-shell {
+  min-height: 100vh;
+  overflow-x: clip;
 }
 
 button,
@@ -183,7 +190,24 @@ button {
   border: 1px solid #3df5a633;
   display: grid;
   place-items: center;
-  border-radius: 4px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.brand-logo-wrap {
+  width: auto;
+  max-width: 112px;
+  padding: 2px 6px;
+  background: #0b1426;
+}
+
+.brand-logo-img {
+  height: 36px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .brand-copy {
@@ -293,12 +317,11 @@ button {
   background:
     linear-gradient(
       90deg,
-      rgba(11, 20, 38, 0.97) 0%,
-      rgba(11, 20, 38, 0.9) 50%,
-      rgba(11, 20, 38, 0.42) 100%
+      rgba(11, 20, 38, 0.96) 0%,
+      rgba(11, 20, 38, 0.88) 52%,
+      rgba(11, 20, 38, 0.44) 100%
     ),
-    url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=2000&q=85')
-      center/cover;
+    url('/images/hero-corporate.jpg') center/cover;
   color: var(--pure-white);
   overflow: hidden;
 }
@@ -553,6 +576,7 @@ button {
 
 .card-action-link {
   padding: 0;
+  text-decoration: none;
 }
 
 .text-link:hover,
@@ -588,6 +612,50 @@ button {
   flex-direction: column;
   cursor: pointer;
   transition: box-shadow 0.25s, border-color 0.25s, background-color 0.25s;
+}
+
+.business-card-visual {
+  padding: 0;
+  overflow: hidden;
+}
+
+.card-media {
+  position: relative;
+  width: 100%;
+  height: 196px;
+  overflow: hidden;
+  background: var(--polar-night);
+}
+
+.card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.45s ease;
+}
+
+.business-card-visual:hover .card-media img {
+  transform: scale(1.05);
+}
+
+.card-number-pill {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(11, 20, 38, 0.85);
+  color: var(--aurora-green);
+  border: 1px solid rgba(61, 245, 166, 0.35);
+  font: italic 15px 'Playfair Display', serif;
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+
+.card-body {
+  padding: 22px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 
 .business-card:hover {
@@ -1017,6 +1085,31 @@ button {
   transition: border-color 0.2s, box-shadow 0.2s, background-color 0.25s;
 }
 
+.division-panel-visual {
+  padding: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 320px 1fr;
+}
+
+.division-panel-cover {
+  min-height: 260px;
+  background: var(--polar-night);
+  overflow: hidden;
+}
+
+.division-panel-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.division-panel-content {
+  padding: 28px 30px;
+  min-width: 0;
+}
+
 .division-panel:hover {
   border-color: var(--aurora-green);
   box-shadow: var(--card-shadow);
@@ -1097,6 +1190,10 @@ button {
   flex-wrap: wrap;
   gap: 24px;
   margin-top: 16px;
+}
+
+.division-actions a {
+  text-decoration: none;
 }
 
 /* Filters & Empty Box */
@@ -1224,6 +1321,27 @@ button {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+}
+
+.contact-details b,
+.contact-details a,
+.admin-user-pill small,
+.admin-user-pill span,
+.footer-email-link {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.footer-email-link {
+  font-size: 12px;
+  color: var(--aurora-green);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.footer-email-link:hover {
+  text-decoration: underline;
 }
 
 .contact-details small {
@@ -1961,16 +2079,60 @@ button {
   .admin-shell {
     grid-template-columns: 1fr;
   }
+  .admin-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .admin-nav button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .division-panel-visual {
+    grid-template-columns: 1fr;
+  }
+  .division-panel-cover {
+    height: 210px;
+    min-height: 0;
+  }
 }
 
 @media (max-width: 620px) {
   .container {
-    width: min(100% - 32px, 1160px);
+    width: min(100% - 28px, 1160px);
+  }
+  .brand-copy small {
+    font-size: 8px;
+    letter-spacing: 0.16em;
+  }
+  .brand-logo-wrap {
+    max-width: 72px;
+  }
+  .brand-logo-img {
+    height: 28px;
   }
   .top-right,
   .hero-side-note,
   .theme-toggle-label {
     display: none;
+  }
+  .hero-content {
+    padding: 72px 0 58px;
+  }
+  .admin-topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px 18px;
+  }
+  .admin-topbar-right {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .admin-content {
+    padding: 18px 16px 32px;
+  }
+  .admin-list-row {
+    flex-direction: column;
   }
   .metrics-grid {
     grid-template-columns: 1fr;
@@ -1993,5 +2155,106 @@ button {
   .footer-bottom {
     flex-direction: column;
     gap: 10px;
+  }
+}
+
+/* MiztahAI Control Centre */
+.ai-engine-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  border-left: 4px solid var(--aurora-green);
+}
+
+.ai-banner-kicker {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--accent-brand);
+  margin-bottom: 4px;
+}
+
+.ai-stat-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.ai-copilot-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.ai-copilot-reply {
+  background: var(--surface-alt);
+  border-left: 3px solid var(--aurora-green);
+  padding: 14px 16px;
+  margin: 12px 0 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ai-copilot-reply p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-primary);
+  flex: 1;
+  min-width: 220px;
+}
+
+.ai-copilot-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.ai-copilot-form input {
+  flex: 1;
+  min-width: 220px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-input);
+  color: var(--text-primary);
+  padding: 11px 12px;
+  font-size: 13px;
+}
+
+.ai-convo-preview {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ai-convo-line {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.ai-escalated-flag {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--surface-alert-err-text);
+}
+
+@media (max-width: 880px) {
+  .ai-stat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  .ai-stat-grid {
+    grid-template-columns: 1fr;
   }
 }

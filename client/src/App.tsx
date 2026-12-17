@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Layout } from './components/Layout';
+import { MiztahAiWidget } from './components/MiztahAiWidget';
 import type { ThemeMode } from './components/ThemeToggle';
 import { AdminPage } from './pages/AdminPage';
 import { HomePage } from './pages/HomePage';
@@ -181,6 +182,15 @@ export function App() {
               )}
             </motion.div>
           </AnimatePresence>
+          <MiztahAiWidget
+            assistantSlug="corporate"
+            palette={{
+              headerBg: '#0B1426',
+              accent: '#3DF5A6',
+              accentInk: '#0B1426',
+              glow: 'rgba(61, 245, 166, 0.36)',
+            }}
+          />
         </Layout>
       )}
     </MotionConfig>

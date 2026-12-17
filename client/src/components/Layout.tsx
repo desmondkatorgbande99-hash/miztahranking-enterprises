@@ -62,8 +62,12 @@ export function Layout({
             onClick={() => handleNav('/')}
             aria-label="MiztahRanking Enterprises Limited home"
           >
-            <span className="brand-mark">
-              <Building2 size={24} />
+            <span className="brand-mark brand-logo-wrap">
+              <img
+                src="/images/parent-logo.jpg"
+                alt="MiztahRanking Enterprises Limited"
+                className="brand-logo-img"
+              />
             </span>
             <span className="brand-copy">
               <b>MIZTAHRANKING</b>
@@ -106,8 +110,12 @@ export function Layout({
           <div className="footer-main">
             <div className="footer-brand">
               <div className="brand footer-logo">
-                <span className="brand-mark">
-                  <Building2 size={24} />
+                <span className="brand-mark brand-logo-wrap">
+                  <img
+                    src="/images/parent-logo.jpg"
+                    alt="MiztahRanking Enterprises Limited"
+                    className="brand-logo-img"
+                  />
                 </span>
                 <span className="brand-copy">
                   <b>MIZTAHRANKING</b>
@@ -149,9 +157,15 @@ export function Layout({
             <div className="footer-connect">
               <b>LET'S CONNECT</b>
               <p>
-                Interested in working with MiztahRanking Digital Tech Hub or
+                Interested in working with MiztahRanking Enterprises Limited or
                 exploring strategic partnerships?
               </p>
+              <a
+                className="footer-email-link"
+                href="mailto:miztahrankingenterprisesltd@gmail.com"
+              >
+                miztahrankingenterprisesltd@gmail.com
+              </a>
               <button
                 className="footer-contact"
                 onClick={() => handleNav('/contact')}

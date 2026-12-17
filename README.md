@@ -1,37 +1,56 @@
-# MiztahRanking Enterprises Limited — Website Starter
+# MiztahRanking Enterprises Limited — Multi-Website Corporate Ecosystem
 
-A custom corporate website starter using React + TypeScript + Vite on the frontend and Express + Prisma + PostgreSQL on the backend.
+**Building Businesses, Creating Opportunities.**
 
-## Current build
-- Responsive corporate frontend with Home, About, Businesses, Approach and Contact views.
-- Navy, gold and white visual identity inspired by institutional/corporate websites.
-- Initial business portfolio content for Digital Tech Hub, Hair Dressing Salon and Agro Farm.
-- Express API scaffold, contact inquiry storage, public business/news endpoints, admin login, overview and inquiry/business management endpoints.
-- Prisma data models for admin users, website content, business divisions, projects, news and contact inquiries.
+An integrated corporate web platform, voice-enabled AI concierge system (**MiztahAI**), and central content management dashboard powering MiztahRanking Enterprises Limited and its operating divisions in Benue State, Nigeria.
 
-## Requirements
-- Node.js 20+
-- PostgreSQL
+---
 
-## Setup
-1. Open this folder in VS Code.
-2. Run `npm install` in the project root.
-3. Copy `server/.env.example` to `server/.env` and set your PostgreSQL connection string and a long random JWT secret.
-4. Run `npm run db:generate`.
-5. Run `npm run db:push`.
-6. Run `npm run dev`.
-7. Open `http://localhost:5173`.
+## Websites & Services in This Monorepo
 
-The API runs on `http://localhost:5550`.
+| Workspace | Brand / Application | Theme Palette | Contact Email |
+| --- | --- | --- | --- |
+| `client/` | **MiztahRanking Enterprises Limited** (Parent Company & Central CMS `/admin`) | Polar Night · Frost White · Aurora Green | `miztahrankingenterprisesltd@gmail.com` |
+| `digital-tech-hub/` | **MiztahRanking Digital Tech Hub** (*Innovating the Digital Future*) | Polar Night · Frost White · Aurora Green | `miztahrankingdigitaltechhub@gmail.com` |
+| `hair-lounge/` | **MiztahRanking Hair & Beauty Lounge** (*Where Style Meets Confidence*) | Obsidian · Warm Ivory · Imperial Gold | `miztahrankingbeautylounge@gmail.com` |
+| `agribusiness/` | **MiztahRanking AgriBusiness** (*Where Agriculture Meets Opportunity*) | Forest Canopy · Warm Cream · Harvest Gold | `miztahrankingagribusiness@gmail.com` |
+| `server/` | Shared **Express + TypeScript + Prisma + PostgreSQL** API & **MiztahAI** Engine | Shared Infrastructure | — |
 
-## Important before production
-- Create the first administrator securely (a one-time seed/setup script is still required); do not expose public admin registration.
-- Connect the contact form to `POST /api/contact` and show API success/error feedback in the frontend.
-- Add CRUD screens for projects, news and editable site content.
-- Add image upload/storage, email notifications, rate limiting, CSRF/security headers, validation, audit logging and backups.
-- Replace placeholder contact information and confirm all company descriptions, operational statuses, addresses and social links.
-- Replace remote stock photography with licensed company-specific imagery.
-- Configure production environment variables, HTTPS, domain, hosting and database backups.
+---
 
-## Brand content notes
-The salon and agro ventures are described as planned divisions, not as currently operating businesses. Confirm legal registration details and public-facing contact information before launch.
+## Key Capabilities
+
+- **Adaptive Dark & Light Mode** across all four websites with `Playfair Display` + `DM Sans` typography and Framer Motion animations.
+- **Voice-Enabled MiztahAI Concierge** across all four sites powered by Google Gemini (`gemini-3.1-flash-lite` + streaming `Charon` neural British executive speech synthesis + English/Nigerian Pidgin voice notes), database-grounded replies, and strict division boundaries.
+- **Central Admin Dashboard & Concierge Control (`/admin`)** with role-based permissions (`SUPER_ADMIN` and `DIVISION_MANAGER`), full CRUD for divisions/services/projects/news/opportunities/site-content, lead/enquiry inbox, knowledge base editor, and an authenticated voice-ready **Executive Copilot**.
+- **SEO & Production Ready** with custom brand favicons, `site.webmanifest`, `robots.txt`, `sitemap.xml`, OpenGraph tags, and Vercel SPA rewrite configs (`vercel.json`).
+
+---
+
+## Local Development Setup
+
+1. Install dependencies from the repository root:
+   ```bash
+   npm install
+   ```
+2. Copy `server/.env.example` to `server/.env` and configure:
+   - `DATABASE_URL` (PostgreSQL connection string)
+   - `JWT_SECRET` (long random secret)
+   - `AI_PROVIDER=gemini` and `GEMINI_API_KEY` (optional for live generative AI & streaming voice)
+3. Push the Prisma schema and seed initial data:
+   ```bash
+   npm run db:generate
+   npm run db:push
+   npm run db:seed
+   ```
+4. Start all 5 workspaces together:
+   ```bash
+   npm run dev
+   ```
+   - Parent Corporate Website & `/admin`: `http://localhost:5173`
+   - Digital Tech Hub: `http://localhost:5174`
+   - Hair & Beauty Lounge: `http://localhost:5175`
+   - AgriBusiness: `http://localhost:5176`
+   - Shared API Server: `http://localhost:5550`
+
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for pushing to GitHub, deploying the 4 frontends on Vercel, hosting the shared backend/PostgreSQL, and verifying in Google Search Console.

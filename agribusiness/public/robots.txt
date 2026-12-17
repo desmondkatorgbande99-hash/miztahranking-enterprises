@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://miztahranking-agribusiness.vercel.app/sitemap.xml

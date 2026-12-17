@@ -2,13 +2,14 @@ import { motion } from 'framer-motion';
 import {
   ArrowRight,
   Calendar,
+  ExternalLink,
   FolderKanban,
   Lightbulb,
   MapPin,
   ShieldCheck,
   Target,
 } from 'lucide-react';
-import { DivisionIcon, StatusBadge } from '../components/Icons';
+import { DivisionIcon } from '../components/Icons';
 import {
   Reveal,
   StaggerCard,
@@ -23,6 +24,17 @@ import type {
   ProjectItem,
   SiteContentMap,
 } from '../types';
+
+function getDivisionImage(division: BusinessDivision): string {
+  const key = `${division.slug} ${division.name} ${division.iconKey}`.toLowerCase();
+  if (key.includes('hair') || key.includes('beauty') || key.includes('lounge') || key.includes('salon')) {
+    return '/images/div-lounge.jpg';
+  }
+  if (key.includes('agri') || key.includes('farm') || key.includes('sprout')) {
+    return '/images/div-agri.jpg';
+  }
+  return '/images/div-tech.jpg';
+}
 
 export function HomePage({
   siteContent,
@@ -130,7 +142,7 @@ export function HomePage({
           </motion.div>
           <motion.div variants={staggerItemVariants}>
             <strong>{projects.length || 3}</strong>
-            <span>Active & Planned Initiatives</span>
+            <span>Active Initiatives & Deliveries</span>
           </motion.div>
           <motion.div variants={staggerItemVariants}>
             <strong>100%</strong>
@@ -192,22 +204,43 @@ export function HomePage({
           <StaggerGroup className="business-grid">
             {businesses.map((b, i) => (
               <StaggerCard
-                className="business-card"
+                className="business-card business-card-visual"
                 key={b.id}
                 onClick={() => onNavigate('/businesses')}
               >
-                <div className="card-top">
-                  <span className="business-icon">
-                    <DivisionIcon iconKey={b.iconKey} />
-                  </span>
-                  <span className="card-number">0{i + 1}</span>
+                <div className="card-media">
+                  <img
+                    src={getDivisionImage(b)}
+                    alt={b.name}
+                    loading="lazy"
+                  />
+                  <span className="card-number-pill">0{i + 1}</span>
                 </div>
-                <div className="card-type">{b.sector}</div>
-                <h3>{b.name}</h3>
-                <p>{b.description}</p>
-                <div className="card-bottom">
-                  <StatusBadge status={b.status} />
-                  <ArrowRight size={17} />
+                <div className="card-body">
+                  <div className="card-top">
+                    <span className="business-icon">
+                      <DivisionIcon iconKey={b.iconKey} />
+                    </span>
+                    <div className="card-type">{b.sector}</div>
+                  </div>
+                  <h3>{b.name}</h3>
+                  <p>{b.description}</p>
+                  <div className="card-bottom">
+                    <span>Explore division</span>
+                    {b.websiteUrl ? (
+                      <a
+                        className="card-action-link"
+                        href={b.websiteUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        Visit website <ExternalLink size={14} />
+                      </a>
+                    ) : (
+                      <ArrowRight size={17} />
+                    )}
+                  </div>
                 </div>
               </StaggerCard>
             ))}
@@ -310,9 +343,8 @@ export function HomePage({
                     <span className="business-icon">
                       <FolderKanban size={22} />
                     </span>
-                    <StatusBadge status={project.status} />
+                    <span className="card-type">{project.sector}</span>
                   </div>
-                  <div className="card-type">{project.sector}</div>
                   <h3>{project.title}</h3>
                   <p>{project.description}</p>
                   <div className="card-bottom">

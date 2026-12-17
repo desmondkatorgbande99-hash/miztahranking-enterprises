@@ -2,10 +2,14 @@
   "name": "miztahranking-enterprises",
   "private": true,
   "version": "1.0.0",
-  "workspaces": ["client", "server"],
+  "workspaces": ["client", "digital-tech-hub", "hair-lounge", "agribusiness", "server"],
   "scripts": {
-    "dev": "concurrently \"npm run dev -w server\" \"npm run dev -w client\"",
-    "build": "npm run build -w client && npm run build -w server",
+    "dev": "concurrently \"npm run dev -w server\" \"npm run dev -w client\" \"npm run dev -w digital-tech-hub\" \"npm run dev -w hair-lounge\" \"npm run dev -w agribusiness\"",
+    "dev:parent": "concurrently \"npm run dev -w server\" \"npm run dev -w client\"",
+    "dev:digital": "concurrently \"npm run dev -w server\" \"npm run dev -w digital-tech-hub\"",
+    "dev:lounge": "concurrently \"npm run dev -w server\" \"npm run dev -w hair-lounge\"",
+    "dev:agri": "concurrently \"npm run dev -w server\" \"npm run dev -w agribusiness\"",
+    "build": "npm run build -w client && npm run build -w digital-tech-hub && npm run build -w hair-lounge && npm run build -w agribusiness && npm run build -w server",
     "db:generate": "npm run db:generate -w server",
     "db:push": "npm run db:push -w server",
     "db:seed": "npm run db:seed -w server"

@@ -2,6 +2,7 @@ import 'dotenv/config';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { prisma } from './lib/prisma.js';
+import { ensureAiDefaults } from './services/aiEngine.js';
 
 async function seedAdmin() {
   const existingCount = await prisma.adminUser.count();
@@ -10,21 +11,28 @@ async function seedAdmin() {
     return;
   }
 
-  const email = (process.env.ADMIN_EMAIL || 'admin@miztahranking.com').trim().toLowerCase();
-  const name = (process.env.ADMIN_NAME || 'MiztahRanking Administrator').trim();
+  const email = (process.env.ADMIN_EMAIL || 'admin@miztahranking.com')
+    .trim()
+    .toLowerCase();
+  const name = (
+    process.env.ADMIN_NAME || 'MiztahRanking Administrator'
+  ).trim();
   const providedPassword = process.env.ADMIN_PASSWORD?.trim();
-  const password = providedPassword || `MR-${crypto.randomBytes(6).toString('base64url')}!`;
+  const password =
+    providedPassword || `MR-${crypto.randomBytes(6).toString('base64url')}!`;
   const passwordHash = await bcrypt.hash(password, 12);
 
   await prisma.adminUser.create({
-    data: { email, name, passwordHash },
+    data: { email, name, passwordHash, role: 'SUPER_ADMIN' },
   });
 
   console.log('Created initial administrator account:');
   console.log(`  Email: ${email}`);
   if (!providedPassword) {
     console.log(`  Temporary Password: ${password}`);
-    console.log('  (Save this password and update it inside the Admin Dashboard under Account Security.)');
+    console.log(
+      '  (Save this password and update it inside the Admin Dashboard under Account Security.)',
+    );
   } else {
     console.log('  Password: (from ADMIN_PASSWORD environment variable)');
   }
@@ -65,7 +73,7 @@ async function seedSiteContent() {
     {
       key: 'contact_email',
       title: 'Official Contact Email',
-      body: 'gbandedesmondkator@gmail.com',
+      body: 'miztahrankingenterprisesltd@gmail.com',
     },
     {
       key: 'contact_phone',
@@ -110,33 +118,51 @@ async function seedSiteContent() {
 }
 
 async function seedBusinessesAndServices() {
-  const existing = await prisma.businessDivision.findMany({ orderBy: { sortOrder: 'asc' } });
+  const existing = await prisma.businessDivision.findMany({
+    orderBy: { sortOrder: 'asc' },
+  });
   let techHub = existing.find((b) => b.name.includes('Digital Tech Hub'));
-  let salon = existing.find((b) => b.name.includes('Hair Dressing Salon'));
-  let agro = existing.find((b) => b.name.includes('Agro Farm'));
+  let lounge = existing.find(
+    (b) =>
+      b.slug === 'hair-beauty-lounge' ||
+      b.slug === 'hair-dressing-salon' ||
+      b.name.includes('Hair & Beauty Lounge') ||
+      b.name.includes('Hair Dressing Salon'),
+  );
+  let agro = existing.find(
+    (b) =>
+      b.slug === 'agribusiness' ||
+      b.slug === 'agro-farm' ||
+      b.name.includes('AgriBusiness') ||
+      b.name.includes('Agro Farm'),
+  );
 
   if (existing.length === 0) {
     techHub = await prisma.businessDivision.create({
       data: {
+        slug: 'digital-tech-hub',
         name: 'MiztahRanking Digital Tech Hub',
         sector: 'Technology & Digital Solutions',
         tagline: 'Web Engineering, Software, Digital Printing & IT Services',
         description:
           'Our foundational operating division delivering modern web applications, custom software solutions, corporate printing, digital identity design and technology-driven business services.',
+        websiteUrl: 'http://localhost:5174',
         status: 'ACTIVE',
         iconKey: 'code',
         sortOrder: 1,
       },
     });
 
-    salon = await prisma.businessDivision.create({
+    lounge = await prisma.businessDivision.create({
       data: {
-        name: 'MiztahRanking Hair Dressing Salon',
+        slug: 'hair-beauty-lounge',
+        name: 'MiztahRanking Hair & Beauty Lounge',
         sector: 'Beauty & Personal Care',
-        tagline: 'Modern Hair Care, Grooming & Client Experience',
+        tagline: 'Where Style Meets Confidence · Hair Care, Grooming & Beauty',
         description:
-          'A planned personal-care venture focused on professional hair styling, scalp and hair treatments, modern grooming standards and attentive customer hospitality.',
-        status: 'PLANNED',
+          'A signature hair, grooming and beauty lounge focused on precision men’s grooming, bespoke women’s styling, protective braiding, scalp wellness and attentive hospitality — Where Style Meets Confidence.',
+        websiteUrl: 'http://localhost:5175',
+        status: 'IN_DEVELOPMENT',
         iconKey: 'scissors',
         sortOrder: 2,
       },
@@ -144,18 +170,60 @@ async function seedBusinessesAndServices() {
 
     agro = await prisma.businessDivision.create({
       data: {
-        name: 'MiztahRanking Agro Farm',
-        sector: 'Agriculture & Agribusiness',
-        tagline: 'Sustainable Farming & Agricultural Value Chains',
+        slug: 'agribusiness',
+        name: 'MiztahRanking AgriBusiness',
+        sector: 'Agriculture & Full Value Chain',
+        tagline:
+          'Where Agriculture Meets Opportunity · Farming, Livestock, Inputs & Processing',
         description:
-          'A planned agricultural enterprise dedicated to productive cultivation, responsible farm management and scalable agribusiness supply opportunities.',
-        status: 'PLANNED',
+          'An integrated agricultural business ecosystem spanning poultry & livestock, agro-chemicals & fertilizers, farm machinery & tools, agricultural produce, commercial farming, agro-processing & distribution, and advisory services — Where Agriculture Meets Opportunity.',
+        websiteUrl: 'http://localhost:5176',
+        status: 'IN_DEVELOPMENT',
         iconKey: 'sprout',
         sortOrder: 3,
       },
     });
 
     console.log('Seeded 3 initial BusinessDivisions.');
+  } else {
+    if (techHub && (!techHub.slug || !techHub.websiteUrl)) {
+      await prisma.businessDivision.update({
+        where: { id: techHub.id },
+        data: {
+          slug: 'digital-tech-hub',
+          ...(techHub.websiteUrl ? {} : { websiteUrl: 'http://localhost:5174' }),
+        },
+      });
+    }
+    if (lounge) {
+      lounge = await prisma.businessDivision.update({
+        where: { id: lounge.id },
+        data: {
+          slug: 'hair-beauty-lounge',
+          name: 'MiztahRanking Hair & Beauty Lounge',
+          tagline: 'Where Style Meets Confidence · Hair Care, Grooming & Beauty',
+          description:
+            'A signature hair, grooming and beauty lounge focused on precision men’s grooming, bespoke women’s styling, protective braiding, scalp wellness and attentive hospitality — Where Style Meets Confidence.',
+          websiteUrl: lounge.websiteUrl || 'http://localhost:5175',
+        },
+      });
+    }
+    if (agro) {
+      agro = await prisma.businessDivision.update({
+        where: { id: agro.id },
+        data: {
+          slug: 'agribusiness',
+          name: 'MiztahRanking AgriBusiness',
+          sector: 'Agriculture & Full Value Chain',
+          tagline:
+            'Where Agriculture Meets Opportunity · Farming, Livestock, Inputs & Processing',
+          description:
+            'An integrated agricultural business ecosystem spanning poultry & livestock, agro-chemicals & fertilizers, farm machinery & tools, agricultural produce, commercial farming, agro-processing & distribution, and advisory services — Where Agriculture Meets Opportunity.',
+          websiteUrl: agro.websiteUrl || 'http://localhost:5176',
+        },
+      });
+    }
+    console.log('Ensured slugs and updated Lounge & AgriBusiness branding.');
   }
 
   const serviceCount = await prisma.service.count();
@@ -167,7 +235,7 @@ async function seedBusinessesAndServices() {
           category: 'Digital Engineering',
           description:
             'Responsive corporate websites, institutional portals, custom dashboards and full-stack web applications engineered with modern security and performance standards.',
-          status: 'AVAILABLE',
+          status: 'ACTIVE',
           sortOrder: 1,
           divisionId: techHub?.id ?? null,
         },
@@ -176,7 +244,7 @@ async function seedBusinessesAndServices() {
           category: 'Software Solutions',
           description:
             'Tailored internal tools, workflow automation, inventory/client portals and database-backed software designed around Nigerian business operations.',
-          status: 'AVAILABLE',
+          status: 'ACTIVE',
           sortOrder: 2,
           divisionId: techHub?.id ?? null,
         },
@@ -185,164 +253,520 @@ async function seedBusinessesAndServices() {
           category: 'Printing & Design',
           description:
             'High-grade corporate stationery, banners, promotional print materials, brand collateral and visual identity assets for organizations and events.',
-          status: 'AVAILABLE',
+          status: 'ACTIVE',
           sortOrder: 3,
           divisionId: techHub?.id ?? null,
         },
         {
-          title: 'Professional Hair Styling & Care',
-          category: 'Beauty & Grooming',
+          title: 'Women’s Hair Styling, Braids & Extensions',
+          category: 'Women’s Studio',
           description:
-            'Planned full-service hair styling, protective styling, hair health treatments and appointment-first salon hospitality.',
-          status: 'PLANNED',
+            'Bespoke braiding, silk press, wigs and weaves installation, bridal styling and protective hair artistry tailored to your confidence.',
+          status: 'IN_DEVELOPMENT',
           sortOrder: 4,
-          divisionId: salon?.id ?? null,
+          divisionId: lounge?.id ?? null,
         },
         {
-          title: 'Crop Production & Agribusiness Supply',
-          category: 'Agriculture',
+          title: 'Executive Men’s Grooming & Precision Fades',
+          category: 'Men’s Grooming',
           description:
-            'Planned commercial crop production, structured farm operations and reliable agricultural produce supply partnerships.',
-          status: 'PLANNED',
+            'Sharp fades, executive haircuts, beard sculpting, hot-towel grooming rituals and refined personal care.',
+          status: 'IN_DEVELOPMENT',
           sortOrder: 5,
+          divisionId: lounge?.id ?? null,
+        },
+        {
+          title: 'Scalp Wellness & Beauty Care Treatments',
+          category: 'Hair & Skin Care',
+          description:
+            'Restorative hair conditioning, scalp detox therapies, eyebrow grooming and holistic lounge hospitality.',
+          status: 'IN_DEVELOPMENT',
+          sortOrder: 6,
+          divisionId: lounge?.id ?? null,
+        },
+        {
+          title: 'Poultry & Livestock Production',
+          category: 'Poultry & Livestock',
+          description:
+            'Broiler and layer production, day-old chicks, eggs, cattle, goats, sheep, pigs, animal feeds and livestock equipment.',
+          status: 'IN_DEVELOPMENT',
+          sortOrder: 7,
+          divisionId: agro?.id ?? null,
+        },
+        {
+          title: 'Agro-Chemicals, Fertilizers & Certified Seeds',
+          category: 'Agro-Chemicals & Fertilizers',
+          description:
+            'Organic and inorganic fertilizers, herbicides, pesticides, fungicides, soil conditioners and certified seeds (subject to regulatory registration and compliance).',
+          status: 'IN_DEVELOPMENT',
+          sortOrder: 8,
+          divisionId: agro?.id ?? null,
+        },
+        {
+          title: 'Farm Machinery, Implements & Irrigation Tools',
+          category: 'Machinery & Tools',
+          description:
+            'Tractors and attachments, ploughs, harrows, irrigation systems and pumps, sprayers, harvesting equipment and farm PPE.',
+          status: 'IN_DEVELOPMENT',
+          sortOrder: 9,
+          divisionId: agro?.id ?? null,
+        },
+        {
+          title: 'Agricultural Products & Bulk Farm Produce',
+          category: 'Agricultural Produce',
+          description:
+            'Grains, rice, maize, cassava, yam and tubers, fruits, vegetables, poultry/livestock products, oil seeds and processed foods.',
+          status: 'IN_DEVELOPMENT',
+          sortOrder: 10,
+          divisionId: agro?.id ?? null,
+        },
+        {
+          title: 'Commercial Crop & Greenhouse Farming',
+          category: 'Crop Production',
+          description:
+            'Open-field cultivation, greenhouse farming, commercial and organic crop operations, farm establishment and contract farming.',
+          status: 'IN_DEVELOPMENT',
+          sortOrder: 11,
+          divisionId: agro?.id ?? null,
+        },
+        {
+          title: 'Agro-Processing, Storage & Distribution',
+          category: 'Processing & Logistics',
+          description:
+            'Food processing and packaging, grain milling, climate-safe storage, wholesale supply and farm-to-market distribution.',
+          status: 'IN_DEVELOPMENT',
+          sortOrder: 12,
+          divisionId: agro?.id ?? null,
+        },
+        {
+          title: 'Agricultural Consultancy, Soil Testing & Support',
+          category: 'Agricultural Services',
+          description:
+            'Farm consultancy, farmer training, mechanization services, soil testing, crop advisory and agricultural sourcing/procurement.',
+          status: 'IN_DEVELOPMENT',
+          sortOrder: 13,
           divisionId: agro?.id ?? null,
         },
       ],
     });
-    console.log('Seeded 5 initial Services.');
+    console.log('Seeded initial Services.');
+  } else {
+    if (lounge) {
+      const loungeServiceCount = await prisma.service.count({
+        where: { divisionId: lounge.id },
+      });
+      if (loungeServiceCount <= 1) {
+        await prisma.service.deleteMany({
+          where: {
+            divisionId: lounge.id,
+            title: 'Professional Hair Styling & Care',
+          },
+        });
+        await prisma.service.createMany({
+          data: [
+            {
+              title: 'Women’s Hair Styling, Braids & Extensions',
+              category: 'Women’s Studio',
+              description:
+                'Bespoke braiding, silk press, wigs and weaves installation, bridal styling and protective hair artistry tailored to your confidence.',
+              status: 'IN_DEVELOPMENT',
+              sortOrder: 4,
+              divisionId: lounge.id,
+            },
+            {
+              title: 'Executive Men’s Grooming & Precision Fades',
+              category: 'Men’s Grooming',
+              description:
+                'Sharp fades, executive haircuts, beard sculpting, hot-towel grooming rituals and refined personal care.',
+              status: 'IN_DEVELOPMENT',
+              sortOrder: 5,
+              divisionId: lounge.id,
+            },
+            {
+              title: 'Scalp Wellness & Beauty Care Treatments',
+              category: 'Hair & Skin Care',
+              description:
+                'Restorative hair conditioning, scalp detox therapies, eyebrow grooming and holistic lounge hospitality.',
+              status: 'IN_DEVELOPMENT',
+              sortOrder: 6,
+              divisionId: lounge.id,
+            },
+          ],
+        });
+      }
+    }
+    if (agro) {
+      const agroServiceCount = await prisma.service.count({
+        where: { divisionId: agro.id },
+      });
+      if (agroServiceCount <= 1) {
+        await prisma.service.deleteMany({
+          where: {
+            divisionId: agro.id,
+            title: 'Crop Production & Agribusiness Supply',
+          },
+        });
+        await prisma.service.createMany({
+          data: [
+            {
+              title: 'Poultry & Livestock Production',
+              category: 'Poultry & Livestock',
+              description:
+                'Broiler and layer production, day-old chicks, eggs, cattle, goats, sheep, pigs, animal feeds and livestock equipment.',
+              status: 'IN_DEVELOPMENT',
+              sortOrder: 7,
+              divisionId: agro.id,
+            },
+            {
+              title: 'Agro-Chemicals, Fertilizers & Certified Seeds',
+              category: 'Agro-Chemicals & Fertilizers',
+              description:
+                'Organic and inorganic fertilizers, herbicides, pesticides, fungicides, soil conditioners and certified seeds (subject to regulatory registration and compliance).',
+              status: 'IN_DEVELOPMENT',
+              sortOrder: 8,
+              divisionId: agro.id,
+            },
+            {
+              title: 'Farm Machinery, Implements & Irrigation Tools',
+              category: 'Machinery & Tools',
+              description:
+                'Tractors and attachments, ploughs, harrows, irrigation systems and pumps, sprayers, harvesting equipment and farm PPE.',
+              status: 'IN_DEVELOPMENT',
+              sortOrder: 9,
+              divisionId: agro.id,
+            },
+            {
+              title: 'Agricultural Products & Bulk Farm Produce',
+              category: 'Agricultural Produce',
+              description:
+                'Grains, rice, maize, cassava, yam and tubers, fruits, vegetables, poultry/livestock products, oil seeds and processed foods.',
+              status: 'IN_DEVELOPMENT',
+              sortOrder: 10,
+              divisionId: agro.id,
+            },
+            {
+              title: 'Commercial Crop & Greenhouse Farming',
+              category: 'Crop Production',
+              description:
+                'Open-field cultivation, greenhouse farming, commercial and organic crop operations, farm establishment and contract farming.',
+              status: 'IN_DEVELOPMENT',
+              sortOrder: 11,
+              divisionId: agro.id,
+            },
+            {
+              title: 'Agro-Processing, Storage & Distribution',
+              category: 'Processing & Logistics',
+              description:
+                'Food processing and packaging, grain milling, climate-safe storage, wholesale supply and farm-to-market distribution.',
+              status: 'IN_DEVELOPMENT',
+              sortOrder: 12,
+              divisionId: agro.id,
+            },
+            {
+              title: 'Agricultural Consultancy, Soil Testing & Support',
+              category: 'Agricultural Services',
+              description:
+                'Farm consultancy, farmer training, mechanization services, soil testing, crop advisory and agricultural sourcing/procurement.',
+              status: 'IN_DEVELOPMENT',
+              sortOrder: 13,
+              divisionId: agro.id,
+            },
+          ],
+        });
+      }
+    }
+  }
+
+  return { techHub, lounge, agro };
+}
+
+async function seedProjects(divisions: {
+  techHub?: { id: string };
+  agro?: { id: string };
+}) {
+  const count = await prisma.project.count();
+  if (count === 0) {
+    await prisma.project.createMany({
+      data: [
+        {
+          title: 'MiztahRanking Digital Platform & CMS',
+          sector: 'Digital Technology',
+          location: 'Benue State, Nigeria',
+          year: '2026',
+          description:
+            'Design and engineering of MiztahRanking Enterprises Limited’s unified corporate web platform, complete with a custom database-backed content management dashboard.',
+          status: 'ONGOING',
+          featured: true,
+          divisionId: divisions.techHub?.id ?? null,
+        },
+        {
+          title: 'SME Digital Identity & Print Suite',
+          sector: 'Digital Tech Hub',
+          location: 'Nigeria',
+          year: '2025',
+          description:
+            'End-to-end web presence, brand collateral design and print production rollout supporting emerging local businesses and community initiatives.',
+          status: 'COMPLETED',
+          featured: true,
+          divisionId: divisions.techHub?.id ?? null,
+        },
+        {
+          title: 'AgriBusiness Value-Chain & Field Operations',
+          sector: 'AgriBusiness',
+          location: 'Benue State, Nigeria',
+          year: '2026',
+          description:
+            'Integrated land development, livestock housing, input sourcing and full value-chain operations for MiztahRanking AgriBusiness.',
+          status: 'ACTIVE',
+          featured: true,
+          divisionId: divisions.agro?.id ?? null,
+        },
+      ],
+    });
+    console.log('Seeded 3 initial Projects.');
+    return;
+  }
+
+  // Backfill divisionId on initial seeded projects if still unassigned
+  if (divisions.techHub) {
+    await prisma.project.updateMany({
+      where: {
+        divisionId: null,
+        OR: [
+          { title: { contains: 'Digital Platform' } },
+          { title: { contains: 'SME Digital Identity' } },
+        ],
+      },
+      data: { divisionId: divisions.techHub.id },
+    });
+  }
+  if (divisions.agro) {
+    await prisma.project.updateMany({
+      where: { divisionId: null, title: { contains: 'Agro Farm' } },
+      data: { divisionId: divisions.agro.id },
+    });
   }
 }
 
-async function seedProjects() {
-  const count = await prisma.project.count();
-  if (count > 0) return;
-
-  await prisma.project.createMany({
-    data: [
-      {
-        title: 'MiztahRanking Digital Platform & CMS',
-        sector: 'Digital Technology',
-        location: 'Nigeria',
-        year: '2026',
-        description:
-          'Design and engineering of MiztahRanking Enterprises Limited’s unified corporate web platform, complete with a custom database-backed content management dashboard.',
-        status: 'ONGOING',
-        featured: true,
-      },
-      {
-        title: 'SME Digital Identity & Print Suite',
-        sector: 'Digital Tech Hub',
-        location: 'Nigeria',
-        year: '2025',
-        description:
-          'End-to-end web presence, brand collateral design and print production rollout supporting emerging local businesses and community initiatives.',
-        status: 'COMPLETED',
-        featured: true,
-      },
-      {
-        title: 'Agro Farm Feasibility & Site Readiness',
-        sector: 'Agribusiness',
-        location: 'Nigeria',
-        year: '2026',
-        description:
-          'Structured operational planning, land assessment and value-chain mapping ahead of launching MiztahRanking Agro Farm.',
-        status: 'PLANNED',
-        featured: true,
-      },
-    ],
-  });
-  console.log('Seeded 3 initial Projects.');
-}
-
-async function seedNews() {
+async function seedNews(divisions: { techHub?: { id: string } }) {
   const posts = [
     {
-      title: 'MiztahRanking Enterprises Limited Unveils Unified Corporate Digital Platform',
+      title:
+        'MiztahRanking Enterprises Limited Unveils Unified Corporate Digital Platform',
       slug: 'miztahranking-unveils-corporate-platform',
       category: 'Corporate',
       excerpt:
-        'Our new corporate web presence brings together our enterprise vision, Digital Tech Hub services, planned divisions and partnership channels under one roof.',
-      body: 'MiztahRanking Enterprises Limited has launched its unified corporate website as part of our commitment to institutional clarity, transparency and growth.\n\nStarting with MiztahRanking Digital Tech Hub as our first active operating division, the platform communicates our long-term multi-sector roadmap across technology, personal care and agribusiness while giving partners and clients a direct channel to reach our team.',
+        'Our unified corporate web presence brings together our enterprise vision, operating divisions, service catalogues and partnership channels under one roof.',
+      body: 'MiztahRanking Enterprises Limited has unveiled its unified corporate website as part of our commitment to institutional clarity, transparency and growth.\n\nUniting MiztahRanking Digital Tech Hub, MiztahRanking Hair & Beauty Lounge and MiztahRanking AgriBusiness, the platform presents our multi-sector enterprise portfolio while giving partners and clients a direct channel to reach our team.',
       published: true,
+      divisionId: null,
     },
     {
-      title: 'Digital Tech Hub Expands Web Engineering & Corporate Print Services',
+      title:
+        'Digital Tech Hub Expands Web Engineering & Corporate Print Services',
       slug: 'digital-tech-hub-expands-services',
       category: 'Digital Tech Hub',
       excerpt:
         'Businesses and institutions can now engage MiztahRanking Digital Tech Hub for full-stack web portals, custom software and corporate printing solutions.',
-      body: 'As the foundational venture of MiztahRanking Enterprises Limited, MiztahRanking Digital Tech Hub continues to build practical technology solutions for organizations looking to strengthen their digital presence.\n\nOur core capabilities span responsive web platforms, custom business software, brand identity systems and high-quality print production.',
+      body: 'As the flagship technology arm of MiztahRanking Enterprises Limited, MiztahRanking Digital Tech Hub builds practical digital solutions for organizations looking to strengthen their digital presence.\n\nOur core capabilities span responsive web platforms, custom business software, brand identity systems and high-quality print production.',
       published: true,
+      divisionId: divisions.techHub?.id ?? null,
     },
     {
-      title: 'Strategic Roadmap: Preparing Future Ventures in Personal Care & Agribusiness',
-      slug: 'strategic-roadmap-future-ventures',
+      title:
+        'Multi-Sector Growth: Serving Clients Across Personal Care & Agribusiness',
+      slug: 'multi-sector-growth-personal-care-agribusiness',
       category: 'Strategy',
       excerpt:
-        'Feasibility planning is underway for MiztahRanking Hair Dressing Salon and MiztahRanking Agro Farm as part of our phased enterprise expansion.',
-      body: 'Guided by disciplined growth, MiztahRanking Enterprises Limited builds each venture on strong operational foundations before launch.\n\nBoth MiztahRanking Hair Dressing Salon and MiztahRanking Agro Farm remain in structured planning phases as we finalize partnerships, site readiness and service standards.',
+        'MiztahRanking Hair & Beauty Lounge and MiztahRanking AgriBusiness deliver dedicated lifestyle grooming and integrated agricultural solutions across Benue State and Nigeria.',
+      body: 'Guided by disciplined governance, MiztahRanking Enterprises Limited operates each venture on strong service and operational foundations.\n\nMiztahRanking Hair & Beauty Lounge and MiztahRanking AgriBusiness complement MiztahRanking Digital Tech Hub to serve households, institutions and commercial partners with professionalism and integrity.',
       published: true,
+      divisionId: null,
     },
   ];
 
   for (const post of posts) {
     await prisma.newsPost.upsert({
       where: { slug: post.slug },
-      update: {},
+      update: {
+        excerpt: post.excerpt,
+        body: post.body,
+        ...(post.divisionId ? { divisionId: post.divisionId } : {}),
+      },
       create: post,
     });
   }
   console.log(`Ensured ${posts.length} NewsPosts.`);
 }
 
-async function seedOpportunities() {
+async function seedOpportunities(divisions: {
+  techHub?: { id: string };
+  lounge?: { id: string };
+  agro?: { id: string };
+}) {
   const count = await prisma.opportunity.count();
-  if (count > 0) return;
+  if (count === 0) {
+    await prisma.opportunity.createMany({
+      data: [
+        {
+          title: 'Technology & Software Delivery Partnerships',
+          category: 'Strategic Partnership',
+          summary:
+            'Collaborate with MiztahRanking Digital Tech Hub on web platforms, institutional portals and digital transformation engagements.',
+          details:
+            'We welcome proposals from organizations, agencies, schools and startups seeking reliable web engineering, custom internal tools or co-delivery technology partnerships.',
+          status: 'OPEN',
+          sortOrder: 1,
+          divisionId: divisions.techHub?.id ?? null,
+        },
+        {
+          title: 'Corporate Printing & Brand Collateral Supply',
+          category: 'Commercial Services',
+          summary:
+            'Bulk corporate printing, event materials, stationery and brand production contracts for businesses and institutions.',
+          details:
+            'Engage our Digital Tech Hub print desk for recurring corporate print supply, branded packaging and event collateral with dependable turnaround.',
+          status: 'OPEN',
+          sortOrder: 2,
+          divisionId: divisions.techHub?.id ?? null,
+        },
+        {
+          title: 'AgriBusiness Supply, Contract Farming & Outgrower Partnerships',
+          category: 'AgriBusiness Ecosystem',
+          summary:
+            'Collaborate across poultry/livestock, agricultural produce aggregation, input supply, mechanization and contract farming.',
+          details:
+            'We welcome structured dialogue with landowners, commercial buyers, input manufacturers, equipment suppliers and outgrower farmers in Benue State and across Nigeria.',
+          status: 'OPEN_FOR_BOOKING',
+          sortOrder: 3,
+          divisionId: divisions.agro?.id ?? null,
+        },
+        {
+          title: 'Master Stylists, Barbers & Beauty Talent Applications',
+          category: 'Lounge Talent',
+          summary:
+            'Join the precision grooming, styling and beauty care team at MiztahRanking Hair & Beauty Lounge.',
+          details:
+            'Experienced barbers, hair stylists, braiders, lash/brow specialists and lounge hosts in Benue State are welcome to submit applications and portfolios.',
+          status: 'OPEN',
+          sortOrder: 4,
+          divisionId: divisions.lounge?.id ?? null,
+        },
+      ],
+    });
+    console.log('Seeded 3 initial Opportunities.');
+    return;
+  }
 
-  await prisma.opportunity.createMany({
+  if (divisions.techHub) {
+    await prisma.opportunity.updateMany({
+      where: {
+        divisionId: null,
+        OR: [
+          { title: { contains: 'Technology' } },
+          { title: { contains: 'Corporate Printing' } },
+        ],
+      },
+      data: { divisionId: divisions.techHub.id },
+    });
+  }
+  if (divisions.agro) {
+    await prisma.opportunity.updateMany({
+      where: { divisionId: null, title: { contains: 'Agribusiness' } },
+      data: { divisionId: divisions.agro.id },
+    });
+  }
+  if (divisions.lounge) {
+    const loungeOpp = await prisma.opportunity.count({
+      where: { divisionId: divisions.lounge.id },
+    });
+    if (loungeOpp === 0) {
+      await prisma.opportunity.create({
+        data: {
+          title: 'Master Stylists, Barbers & Beauty Talent Applications',
+          category: 'Lounge Talent',
+          summary:
+            'Join the precision grooming, styling and beauty care team at MiztahRanking Hair & Beauty Lounge.',
+          details:
+            'Experienced barbers, hair stylists, braiders, lash/brow specialists and lounge hosts in Benue State are welcome to submit applications and portfolios.',
+          status: 'OPEN',
+          sortOrder: 4,
+          divisionId: divisions.lounge.id,
+        },
+      });
+    }
+  }
+}
+
+async function seedAiKnowledge(divisions: {
+  techHub?: { id: string };
+  lounge?: { id: string };
+  agro?: { id: string };
+}) {
+  await ensureAiDefaults();
+  const docCount = await prisma.aiKnowledgeDoc.count();
+  if (docCount > 0) return;
+
+  await prisma.aiKnowledgeDoc.createMany({
     data: [
       {
-        title: 'Technology & Software Delivery Partnerships',
-        category: 'Strategic Partnership',
-        summary:
-          'Collaborate with MiztahRanking Digital Tech Hub on web platforms, institutional portals and digital transformation engagements.',
-        details:
-          'We welcome proposals from organizations, agencies, schools and startups seeking reliable web engineering, custom internal tools or co-delivery technology partnerships.',
-        status: 'OPEN',
-        sortOrder: 1,
+        title: 'Corporate Ecosystem & Sister Divisions Overview',
+        category: 'POLICY',
+        assistantSlug: 'corporate',
+        keywords: 'parent divisions businesses ecosystem technology beauty agriculture',
+        content:
+          'MiztahRanking Enterprises Limited operates three dedicated divisions from Benue State, Nigeria: MiztahRanking Digital Tech Hub (web engineering, software & print), MiztahRanking Hair & Beauty Lounge (unisex grooming, styling & scalp wellness), and MiztahRanking AgriBusiness (7 integrated agricultural value-chain sectors).',
+        divisionId: null,
       },
       {
-        title: 'Corporate Printing & Brand Collateral Supply',
-        category: 'Commercial Services',
-        summary:
-          'Bulk corporate printing, event materials, stationery and brand production contracts for businesses and institutions.',
-        details:
-          'Engage our Digital Tech Hub print desk for recurring corporate print supply, branded packaging and event collateral with dependable turnaround.',
-        status: 'OPEN',
-        sortOrder: 2,
+        title: 'Project Quotation & Scope Process',
+        category: 'FAQ',
+        assistantSlug: 'digital-tech-hub',
+        keywords: 'website software print quotation quote timeline proposal',
+        content:
+          'To prepare an accurate quotation, clients share project goals, key features or print quantities, preferred timeline, and organization details. Our engineering desk responds via miztahrankingdigitaltechhub@gmail.com or +2348165291943.',
+        divisionId: divisions.techHub?.id ?? null,
       },
       {
-        title: 'Agribusiness & Venture Development Collaborations',
-        category: 'Venture Growth',
-        summary:
-          'Early-stage discussions with landowners, agricultural suppliers and investors aligned with our planned Agro Farm and Salon divisions.',
-        details:
-          'As we prepare our next business divisions for launch, we are open to structured dialogue with credible operational partners, suppliers and talent.',
-        status: 'UPCOMING',
-        sortOrder: 3,
+        title: 'Appointment & Consultation Protocol',
+        category: 'POLICY',
+        assistantSlug: 'hair-beauty-lounge',
+        keywords: 'appointment booking bridal styles grooming braids scalp hours price',
+        content:
+          'Every Lounge visit begins with a personalized look and hair-health consultation. Service fees, exact durations, and bridal group reservations are confirmed directly with our concierge via miztahrankingbeautylounge@gmail.com or +2348165291943.',
+        divisionId: divisions.lounge?.id ?? null,
+      },
+      {
+        title: 'Agro-Chemical Regulatory Compliance & Safety Policy',
+        category: 'SAFETY',
+        assistantSlug: 'agribusiness',
+        keywords: 'fertilizer herbicide pesticide fungicide dosage spray mix chemical safety',
+        content:
+          'All regulated agro-chemicals and crop protection inputs are distributed subject to statutory registration and manufacturer label compliance. Never guess chemical mixing ratios—request direct agronomic advisory through miztahrankingagribusiness@gmail.com or +2348165291943.',
+        divisionId: divisions.agro?.id ?? null,
+      },
+      {
+        title: 'Seven Integrated AgriBusiness Value-Chain Sectors',
+        category: 'CATALOG',
+        assistantSlug: 'agribusiness',
+        keywords: 'poultry livestock machinery produce grains rice maize cassava greenhouse milling soil',
+        content:
+          'MiztahRanking AgriBusiness spans: 1) Poultry & Livestock, 2) Agro-Chemicals & Fertilizers, 3) Farm Machinery, Implements & Tools, 4) Agricultural Products & Produce, 5) Crop Production & Farming, 6) Agro-Processing & Distribution, and 7) Agricultural Services & Support.',
+        divisionId: divisions.agro?.id ?? null,
       },
     ],
   });
-  console.log('Seeded 3 initial Opportunities.');
+  console.log('Seeded default MiztahAI assistants and knowledge documents.');
 }
 
 async function main() {
   await seedAdmin();
   await seedSiteContent();
-  await seedBusinessesAndServices();
-  await seedProjects();
-  await seedNews();
-  await seedOpportunities();
+  const divisions = await seedBusinessesAndServices();
+  await seedProjects(divisions);
+  await seedNews(divisions);
+  await seedOpportunities(divisions);
+  await seedAiKnowledge(divisions);
 }
 
 main()

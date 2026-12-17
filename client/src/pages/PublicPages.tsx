@@ -15,7 +15,7 @@ import {
   Send,
   X,
 } from 'lucide-react';
-import { DivisionIcon, StatusBadge } from '../components/Icons';
+import { DivisionIcon } from '../components/Icons';
 import { InnerPage } from '../components/Layout';
 import {
   Reveal,
@@ -191,8 +191,9 @@ export function AboutPage({
           <span>
             <strong>Expand our portfolio thoughtfully</strong>
             <small>
-              Launch new divisions such as Hair Care and Agro Farm in measured
-              stages as each venture becomes operationally ready.
+              Launch new divisions such as Hair &amp; Beauty Lounge and
+              AgriBusiness in measured stages as each venture becomes
+              operationally ready.
             </small>
           </span>
         </motion.div>
@@ -214,6 +215,17 @@ export function AboutPage({
   );
 }
 
+function getDivisionCover(division: BusinessDivision): string {
+  const key = `${division.slug} ${division.name} ${division.iconKey}`.toLowerCase();
+  if (key.includes('hair') || key.includes('beauty') || key.includes('lounge') || key.includes('salon')) {
+    return '/images/div-lounge.jpg';
+  }
+  if (key.includes('agri') || key.includes('farm') || key.includes('sprout')) {
+    return '/images/div-agri.jpg';
+  }
+  return '/images/div-tech.jpg';
+}
+
 export function BusinessesPage({
   businesses,
   onNavigate,
@@ -231,59 +243,77 @@ export function BusinessesPage({
           <em>One enterprise vision.</em>
         </>
       }
-      subtitle="Our portfolio grows progressively — led today by MiztahRanking Digital Tech Hub, with dedicated divisions planned in beauty care and agribusiness."
+      subtitle="Our portfolio grows progressively — led today by MiztahRanking Digital Tech Hub with dedicated divisions in beauty care and agribusiness."
     >
       <StaggerGroup className="division-stack">
         {businesses.map((division, idx) => (
-          <StaggerCard className="division-panel" key={division.id}>
-            <div className="division-panel-head">
-              <div className="division-title-wrap">
-                <span className="business-icon">
-                  <DivisionIcon iconKey={division.iconKey} />
-                </span>
-                <div>
-                  <div className="card-type">
-                    0{idx + 1} · {division.sector}
-                  </div>
-                  <h2>{division.name}</h2>
-                  {division.tagline && (
-                    <p className="division-tagline">{division.tagline}</p>
-                  )}
-                </div>
-              </div>
-              <StatusBadge status={division.status} />
+          <StaggerCard className="division-panel division-panel-visual" key={division.id}>
+            <div className="division-panel-cover">
+              <img
+                src={getDivisionCover(division)}
+                alt={division.name}
+                loading="lazy"
+              />
             </div>
-
-            <p className="division-desc">{division.description}</p>
-
-            {division.services && division.services.length > 0 && (
-              <div className="division-services">
-                <span className="mini-label">KEY CAPABILITIES & FOCUS</span>
-                <div className="chip-row">
-                  {division.services.map((s) => (
-                    <span className="service-chip" key={s.id}>
-                      {s.title}
-                    </span>
-                  ))}
+            <div className="division-panel-content">
+              <div className="division-panel-head">
+                <div className="division-title-wrap">
+                  <span className="business-icon">
+                    <DivisionIcon iconKey={division.iconKey} />
+                  </span>
+                  <div>
+                    <div className="card-type">
+                      0{idx + 1} · {division.sector}
+                    </div>
+                    <h2>{division.name}</h2>
+                    {division.tagline && (
+                      <p className="division-tagline">{division.tagline}</p>
+                    )}
+                  </div>
                 </div>
               </div>
-            )}
 
-            <div className="division-actions">
-              <button
-                className="text-link"
-                onClick={() => onNavigate('/services')}
-              >
-                View services <ArrowRight size={15} />
-              </button>
-              <button
-                className="text-link"
-                onClick={() =>
-                  onNavigate('/contact', `Enquiry: ${division.name}`)
-                }
-              >
-                Enquire about this division <ArrowRight size={15} />
-              </button>
+              <p className="division-desc">{division.description}</p>
+
+              {division.services && division.services.length > 0 && (
+                <div className="division-services">
+                  <span className="mini-label">KEY CAPABILITIES & FOCUS</span>
+                  <div className="chip-row">
+                    {division.services.map((s) => (
+                      <span className="service-chip" key={s.id}>
+                        {s.title}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="division-actions">
+                {division.websiteUrl && (
+                  <a
+                    className="btn-gold"
+                    href={division.websiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Visit website <ExternalLink size={15} />
+                  </a>
+                )}
+                <button
+                  className="text-link"
+                  onClick={() => onNavigate('/services')}
+                >
+                  View services <ArrowRight size={15} />
+                </button>
+                <button
+                  className="text-link"
+                  onClick={() =>
+                    onNavigate('/contact', `Enquiry: ${division.name}`)
+                  }
+                >
+                  Enquire about this division <ArrowRight size={15} />
+                </button>
+              </div>
             </div>
           </StaggerCard>
         ))}
@@ -318,7 +348,7 @@ export function ServicesPage({
           <em>every division.</em>
         </>
       }
-      subtitle="From custom web portals and corporate print production to upcoming personal care and agribusiness services."
+      subtitle="From custom web portals and corporate print production to personal care and agribusiness services."
     >
       <div className="filter-bar">
         <button
@@ -352,7 +382,7 @@ export function ServicesPage({
               <span className="business-icon">
                 <Layers size={22} />
               </span>
-              <StatusBadge status={service.status} />
+              <span className="card-type">{service.category}</span>
             </div>
             <div className="card-type">
               {service.division?.name || service.category}
@@ -384,8 +414,9 @@ export function ProjectsPage({
   onNavigate: (path: PagePath, prefillSubject?: string) => void;
 }) {
   const [filter, setFilter] = useState<string>('ALL');
+  const sectors = ['ALL', ...Array.from(new Set(projects.map((p) => p.sector)))];
   const filtered =
-    filter === 'ALL' ? projects : projects.filter((p) => p.status === filter);
+    filter === 'ALL' ? projects : projects.filter((p) => p.sector === filter);
 
   return (
     <InnerPage
@@ -397,16 +428,16 @@ export function ProjectsPage({
           <em>tangible outcomes.</em>
         </>
       }
-      subtitle="Track completed deliverables, ongoing corporate platforms and upcoming venture rollouts."
+      subtitle="Explore flagship deliverables, digital platforms and enterprise infrastructure."
     >
       <div className="filter-bar">
-        {['ALL', 'ONGOING', 'COMPLETED', 'PLANNED'].map((status) => (
+        {sectors.map((sector) => (
           <button
-            key={status}
-            className={filter === status ? 'filter-pill active' : 'filter-pill'}
-            onClick={() => setFilter(status)}
+            key={sector}
+            className={filter === sector ? 'filter-pill active' : 'filter-pill'}
+            onClick={() => setFilter(sector)}
           >
-            {status === 'ALL' ? `All Projects (${projects.length})` : status}
+            {sector === 'ALL' ? `All Projects (${projects.length})` : sector}
           </button>
         ))}
       </div>
@@ -421,10 +452,9 @@ export function ProjectsPage({
                 <span className="business-icon">
                   <FolderKanban size={22} />
                 </span>
-                <StatusBadge status={project.status} />
-              </div>
-              <div className="card-type">
-                {project.sector} · {project.year}
+                <span className="card-type">
+                  {project.sector} · {project.year}
+                </span>
               </div>
               <h3>{project.title}</h3>
               <p>{project.description}</p>
@@ -569,7 +599,7 @@ export function OpportunitiesPage({
           <em>our enterprise.</em>
         </>
       }
-      subtitle="Strategic partnerships, institutional service engagements and upcoming venture collaborations."
+      subtitle="Strategic partnerships, institutional service engagements and venture collaborations."
     >
       <StaggerGroup className="division-stack">
         {opportunities.map((opp) => (
@@ -584,22 +614,19 @@ export function OpportunitiesPage({
                   <h2>{opp.title}</h2>
                 </div>
               </div>
-              <StatusBadge status={opp.status} />
             </div>
             <p className="division-desc">{opp.summary}</p>
             <p className="opp-details">{opp.details}</p>
-            {opp.status !== 'CLOSED' && (
-              <div className="division-actions">
-                <button
-                  className="btn-gold"
-                  onClick={() =>
-                    onNavigate('/contact', `Opportunity: ${opp.title}`)
-                  }
-                >
-                  Express interest <ArrowRight size={16} />
-                </button>
-              </div>
-            )}
+            <div className="division-actions">
+              <button
+                className="btn-gold"
+                onClick={() =>
+                  onNavigate('/contact', `Opportunity: ${opp.title}`)
+                }
+              >
+                Express interest <ArrowRight size={16} />
+              </button>
+            </div>
           </StaggerCard>
         ))}
       </StaggerGroup>
@@ -664,7 +691,7 @@ export function ContactPage({
   };
 
   const contactEmail =
-    siteContent.contact_email?.body || 'gbandedesmondkator@gmail.com';
+    siteContent.contact_email?.body || 'miztahrankingenterprisesltd@gmail.com';
   const contactPhone =
     siteContent.contact_phone?.body || '+2348165291943';
   const contactAddress =

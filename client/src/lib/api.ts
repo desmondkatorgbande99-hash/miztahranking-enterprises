@@ -1,5 +1,6 @@
 import type {
   AdminOverview,
+  AdminRole,
   AdminUser,
   BusinessDivision,
   ContactInquiry,
@@ -12,6 +13,7 @@ import type {
 } from '../types';
 
 const TOKEN_KEY = 'miztahranking_admin_token';
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -42,7 +44,7 @@ async function request<T>(
     }
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(`${API_BASE}${path}`, {
     ...rest,
     headers: finalHeaders,
   });
@@ -98,13 +100,18 @@ export const adminApi = {
   // Businesses
   listBusinesses: () =>
     request<BusinessDivision[]>('/api/admin/businesses', { auth: true }),
-  createBusiness: (data: Omit<BusinessDivision, 'id' | 'services'>) =>
+  createBusiness: (
+    data: Omit<BusinessDivision, 'id' | 'services'> & { slug?: string },
+  ) =>
     request<BusinessDivision>('/api/admin/businesses', {
       method: 'POST',
       auth: true,
       body: JSON.stringify(data),
     }),
-  updateBusiness: (id: string, data: Omit<BusinessDivision, 'id' | 'services'>) =>
+  updateBusiness: (
+    id: string,
+    data: Omit<BusinessDivision, 'id' | 'services'> & { slug?: string },
+  ) =>
     request<BusinessDivision>(`/api/admin/businesses/${id}`, {
       method: 'PUT',
       auth: true,
@@ -138,13 +145,16 @@ export const adminApi = {
 
   // Projects
   listProjects: () => request<ProjectItem[]>('/api/admin/projects', { auth: true }),
-  createProject: (data: Omit<ProjectItem, 'id' | 'createdAt'>) =>
+  createProject: (data: Omit<ProjectItem, 'id' | 'createdAt' | 'division'>) =>
     request<ProjectItem>('/api/admin/projects', {
       method: 'POST',
       auth: true,
       body: JSON.stringify(data),
     }),
-  updateProject: (id: string, data: Omit<ProjectItem, 'id' | 'createdAt'>) =>
+  updateProject: (
+    id: string,
+    data: Omit<ProjectItem, 'id' | 'createdAt' | 'division'>,
+  ) =>
     request<ProjectItem>(`/api/admin/projects/${id}`, {
       method: 'PUT',
       auth: true,
@@ -159,7 +169,10 @@ export const adminApi = {
   // News
   listNews: () => request<NewsPost[]>('/api/admin/news', { auth: true }),
   createNews: (
-    data: Pick<NewsPost, 'title' | 'slug' | 'category' | 'excerpt' | 'body' | 'published'>,
+    data: Pick<
+      NewsPost,
+      'title' | 'slug' | 'category' | 'excerpt' | 'body' | 'published' | 'divisionId'
+    >,
   ) =>
     request<NewsPost>('/api/admin/news', {
       method: 'POST',
@@ -168,7 +181,10 @@ export const adminApi = {
     }),
   updateNews: (
     id: string,
-    data: Pick<NewsPost, 'title' | 'slug' | 'category' | 'excerpt' | 'body' | 'published'>,
+    data: Pick<
+      NewsPost,
+      'title' | 'slug' | 'category' | 'excerpt' | 'body' | 'published' | 'divisionId'
+    >,
   ) =>
     request<NewsPost>(`/api/admin/news/${id}`, {
       method: 'PUT',
@@ -184,7 +200,9 @@ export const adminApi = {
   // Opportunities
   listOpportunities: () =>
     request<OpportunityItem[]>('/api/admin/opportunities', { auth: true }),
-  createOpportunity: (data: Omit<OpportunityItem, 'id' | 'createdAt'>) =>
+  createOpportunity: (
+    data: Omit<OpportunityItem, 'id' | 'createdAt' | 'division'>,
+  ) =>
     request<OpportunityItem>('/api/admin/opportunities', {
       method: 'POST',
       auth: true,
@@ -192,7 +210,7 @@ export const adminApi = {
     }),
   updateOpportunity: (
     id: string,
-    data: Omit<OpportunityItem, 'id' | 'createdAt'>,
+    data: Omit<OpportunityItem, 'id' | 'createdAt' | 'division'>,
   ) =>
     request<OpportunityItem>(`/api/admin/opportunities/${id}`, {
       method: 'PUT',
@@ -229,4 +247,169 @@ export const adminApi = {
       method: 'DELETE',
       auth: true,
     }),
+
+  // Admin Users
+  listUsers: () => request<AdminUser[]>('/api/admin/users', { auth: true }),
+  createUser: (data: {
+    name: string;
+    email: string;
+    password: string;
+    role: AdminRole;
+    divisionId?: string | null;
+  }) =>
+    request<AdminUser>('/api/admin/users', {
+      method: 'POST',
+      auth: true,
+      body: JSON.stringify(data),
+    }),
+  updateUser: (
+    id: string,
+    data: {
+      name: string;
+      role: AdminRole;
+      divisionId?: string | null;
+      password?: string;
+    },
+  ) =>
+    request<AdminUser>(`/api/admin/users/${id}`, {
+      method: 'PUT',
+      auth: true,
+      body: JSON.stringify(data),
+    }),
+  deleteUser: (id: string) =>
+    request<void>(`/api/admin/users/${id}`, {
+      method: 'DELETE',
+      auth: true,
+    }),
+
+  // MiztahAI Control Centre & Executive Copilot
+  getAiOverview: () =>
+    request<{
+      engine: {
+        provider: string;
+        model: string;
+        hasLiveKey: boolean;
+        hasGemini: boolean;
+        hasOpenai: boolean;
+      };
+      counts: {
+        activeAssistants: number;
+        totalAssistants: number;
+        totalConversations: number;
+        totalHandovers: number;
+        unansweredCount: number;
+        knowledgeCount: number;
+      };
+      assistants: Array<{
+        id: string;
+        slug: string;
+        name: string;
+        subtitle: string;
+        enabled: boolean;
+        voiceEnabled: boolean;
+        greeting: string;
+        systemPrompt: string;
+        suggestedPrompts: string[];
+        divisionId: string | null;
+        division?: { id: string; name: string; slug: string | null } | null;
+      }>;
+    }>('/api/admin/ai/overview', { auth: true }),
+
+  updateAiAssistant: (
+    slug: string,
+    data: {
+      name?: string;
+      subtitle?: string;
+      enabled?: boolean;
+      voiceEnabled?: boolean;
+      greeting?: string;
+      systemPrompt?: string;
+      suggestedPrompts?: string[];
+    },
+  ) =>
+    request<unknown>(`/api/admin/ai/assistants/${slug}`, {
+      method: 'PUT',
+      auth: true,
+      body: JSON.stringify(data),
+    }),
+
+  listAiKnowledge: () =>
+    request<
+      Array<{
+        id: string;
+        title: string;
+        category: string;
+        content: string;
+        keywords: string;
+        active: boolean;
+        assistantSlug: string;
+        divisionId: string | null;
+        division?: { name: string } | null;
+      }>
+    >('/api/admin/ai/knowledge', { auth: true }),
+
+  createAiKnowledge: (data: {
+    title: string;
+    category: 'FAQ' | 'POLICY' | 'CATALOG' | 'SAFETY';
+    content: string;
+    keywords?: string;
+    assistantSlug: string;
+  }) =>
+    request<unknown>('/api/admin/ai/knowledge', {
+      method: 'POST',
+      auth: true,
+      body: JSON.stringify(data),
+    }),
+
+  deleteAiKnowledge: (id: string) =>
+    request<void>(`/api/admin/ai/knowledge/${id}`, {
+      method: 'DELETE',
+      auth: true,
+    }),
+
+  listAiConversations: () =>
+    request<
+      Array<{
+        id: string;
+        assistantSlug: string;
+        visitorName: string;
+        visitorEmail: string;
+        channel: string;
+        handedOver: boolean;
+        createdAt: string;
+        division?: { name: string } | null;
+        messages: Array<{
+          id: string;
+          role: string;
+          content: string;
+          viaVoice: boolean;
+          unanswered: boolean;
+          createdAt: string;
+        }>;
+      }>
+    >('/api/admin/ai/conversations', { auth: true }),
+
+  askAiCopilot: (data: {
+    prompt?: string;
+    audioBase64?: string;
+    mimeType?: string;
+  }) =>
+    request<{ reply: string; transcript?: string; provider: string }>(
+      '/api/admin/ai/copilot',
+      {
+        method: 'POST',
+        auth: true,
+        body: JSON.stringify(data),
+      },
+    ),
+
+  synthesizeAiSpeech: (text: string) =>
+    request<{ audioBase64: string | null; mimeType: string; provider: string }>(
+      '/api/admin/ai/tts',
+      {
+        method: 'POST',
+        auth: true,
+        body: JSON.stringify({ text }),
+      },
+    ),
 };
