@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   AudioWaveform,
   Building2,
+  Eye,
+  EyeOff,
   FileText,
   FolderKanban,
   Handshake,
@@ -66,6 +68,47 @@ const NAV_TABS: {
   { id: 'users', label: 'Admin Users', icon: Users, superOnly: true },
   { id: 'security', label: 'Account Security', icon: KeyRound },
 ];
+
+function PasswordInput({
+  value,
+  onChange,
+  placeholder,
+  required,
+  minLength,
+  autoComplete,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  required?: boolean;
+  minLength?: number;
+  autoComplete?: string;
+}) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="password-field">
+      <input
+        type={visible ? 'text' : 'password'}
+        required={required}
+        minLength={minLength}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        autoComplete={autoComplete}
+      />
+      <button
+        type="button"
+        className="password-eye-btn"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        title={visible ? 'Hide password' : 'Show password'}
+      >
+        {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+      </button>
+    </div>
+  );
+}
 
 export function AdminPage({
   theme,
@@ -222,12 +265,12 @@ export function AdminPage({
             </label>
             <label>
               Password
-              <input
-                type="password"
+              <PasswordInput
                 required
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={setPassword}
                 placeholder="Enter your password"
+                autoComplete="current-password"
               />
             </label>
             {loginError && <div className="form-alert error">{loginError}</div>}
@@ -1859,13 +1902,13 @@ function UsersPanel({
         )}
         <label>
           {editingId ? 'Reset Password (leave blank to keep current)' : 'Initial Password *'}
-          <input
-            type="password"
+          <PasswordInput
             required={!editingId}
             minLength={8}
             value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
+            onChange={(val) => setForm({ ...form, password: val })}
             placeholder="Min 8 characters"
+            autoComplete="new-password"
           />
         </label>
         <label>
@@ -1988,31 +2031,31 @@ function SecurityPanel({
       </p>
       <label>
         Current Password *
-        <input
-          type="password"
+        <PasswordInput
           required
           value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
+          onChange={setCurrentPassword}
+          autoComplete="current-password"
         />
       </label>
       <label>
         New Password (min 8 characters) *
-        <input
-          type="password"
+        <PasswordInput
           required
           minLength={8}
           value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
+          onChange={setNewPassword}
+          autoComplete="new-password"
         />
       </label>
       <label>
         Confirm New Password *
-        <input
-          type="password"
+        <PasswordInput
           required
           minLength={8}
           value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
+          onChange={setConfirmPassword}
+          autoComplete="new-password"
         />
       </label>
       <button className="btn-gold" type="submit" disabled={saving}>

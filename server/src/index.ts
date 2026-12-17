@@ -20,9 +20,20 @@ app.use((_req, res, next) => {
   next();
 });
 
+const allowedOrigins = CLIENT_URL.split(',')
+  .map((u) => u.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: CLIENT_URL.split(',').map((u) => u.trim()),
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      const cleanOrigin = origin.trim().replace(/\/+$/, '');
+      if (allowedOrigins.includes(cleanOrigin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
   }),
 );
 app.use('/api/ai', aiRouter);

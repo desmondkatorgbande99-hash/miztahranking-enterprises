@@ -1865,6 +1865,35 @@ button {
   gap: 6px;
 }
 
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 42px;
+}
+
+.password-eye-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  padding: 5px;
+  border-radius: 4px;
+}
+
+.password-eye-btn:hover {
+  color: var(--accent-brand);
+}
+
 .form-row-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;

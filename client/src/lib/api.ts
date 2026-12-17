@@ -13,7 +13,11 @@ import type {
 } from '../types';
 
 const TOKEN_KEY = 'miztahranking_admin_token';
-const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const rawApiBase = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const API_BASE =
+  rawApiBase && !/^https?:\/\//i.test(rawApiBase)
+    ? `https://${rawApiBase}`
+    : rawApiBase;
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -44,10 +48,18 @@ async function request<T>(
     }
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...rest,
-    headers: finalHeaders,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...rest,
+      headers: finalHeaders,
+    });
+  } catch {
+    const target = API_BASE || 'relative /api (VITE_API_URL not set)';
+    throw new Error(
+      `Cannot reach backend (${target}). Check that VITE_API_URL is set in Vercel (and redeployed), Render is awake, and Render CLIENT_URL includes ${window.location.origin}.`,
+    );
+  }
 
   if (res.status === 204) {
     return undefined as T;
