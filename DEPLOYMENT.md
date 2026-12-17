@@ -73,11 +73,12 @@ Import the **same GitHub repository 4 separate times** in Vercel, setting a diff
 
 Each of the 4 apps already includes:
 - Complete favicon suite (`favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`) + `public/site.webmanifest`
-- `public/robots.txt` and `public/sitemap.xml`
-- OpenGraph (`og:*`) + Twitter cards + Google verification tag inside `index.html`
+- Branded `1200x630` social link preview cards (`public/images/og-preview.jpg`) for WhatsApp, Facebook, X/Twitter, LinkedIn, Instagram, and Telegram
+- `public/robots.txt` and `public/sitemap.xml` (automatically rewritten at Vercel build time via `VERCEL_PROJECT_PRODUCTION_URL` or `VITE_SITE_URL`)
+- Full OpenGraph (`og:*`), X/Twitter cards, Canonical URL, JSON-LD Schema, and Google Search Console verification tag inside `index.html`
 
 ### Steps to connect Google Search Console for each site:
-1. Before indexing, update the domain URL inside each app's `public/robots.txt` and `public/sitemap.xml` to match your deployed `.vercel.app` URL (or custom `miztahranking.com` subdomain).
-2. In **Google Search Console**, click **Add Property -> URL prefix** and enter your live URL.
-3. Choose **HTML tag** verification, copy the `content="..."` token, and paste it into `<meta name="google-site-verification" content="..." />` in that app's `index.html`.
-4. Commit, push to GitHub (Vercel auto-redeploys), click **Verify** in Search Console, then open **Sitemaps** and submit `sitemap.xml`.
+1. In **Google Search Console**, click **Add Property -> URL prefix** and enter your live Vercel URL (e.g., `https://miztahranking-enterprises.vercel.app/`).
+2. Choose **HTML tag** verification and copy only the token inside `content="..."`.
+3. **No code edit required:** Open that project in **Vercel -> Settings -> Environment Variables**, add `VITE_GOOGLE_SITE_VERIFICATION` = `<your-token>`, and click **Deployments -> ... -> Redeploy**. *(Or paste it directly into `<meta name="google-site-verification" ... />` in `index.html` and push to GitHub.)*
+4. Click **Verify** in Google Search Console, then open **Sitemaps** in the left menu and submit `sitemap.xml`.
