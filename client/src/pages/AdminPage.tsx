@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   AudioWaveform,
+  Bot,
   Building2,
   Eye,
   EyeOff,
@@ -13,9 +14,12 @@ import {
   LayoutDashboard,
   LogOut,
   Mail,
+  MessageCircle,
   Newspaper,
   Pencil,
   Plus,
+  Reply,
+  Send,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -1695,8 +1699,60 @@ function InquiriesPanel({
   onError: (msg: string) => void;
 }) {
   const [filter, setFilter] = useState<string>('ALL');
+  const [activeReplyId, setActiveReplyId] = useState<string | null>(null);
+  const [replySubject, setReplySubject] = useState('');
+  const [replyBody, setReplyBody] = useState('');
+  const [replyStatus, setReplyStatus] =
+    useState<ContactInquiry['status']>('RESOLVED');
+  const [sendingReply, setSendingReply] = useState(false);
+
   const filtered =
     filter === 'ALL' ? items : items.filter((i) => i.status === filter);
+
+  const toWhatsAppUrl = (phone: string, inq: ContactInquiry) => {
+    const digits = phone.replace(/[^\d]/g, '');
+    if (!digits) return '';
+    const normalized = digits.startsWith('0') ? `234${digits.slice(1)}` : digits;
+    const text = encodeURIComponent(
+      `Hello ${inq.name}, thank you for contacting ${inq.division?.name || 'MiztahRanking Enterprises Limited'} (Ref: ${inq.referenceCode || inq.id.slice(0, 8)}). Regarding "${inq.subject}": `,
+    );
+    return `https://wa.me/${normalized}?text=${text}`;
+  };
+
+  const openReplyComposer = (inq: ContactInquiry) => {
+    if (activeReplyId === inq.id) {
+      setActiveReplyId(null);
+      return;
+    }
+    const ref = inq.referenceCode || inq.id.slice(0, 8).toUpperCase();
+    setActiveReplyId(inq.id);
+    setReplySubject(`Re: ${inq.subject} [${ref}]`);
+    setReplyBody(inq.aiDraftReply || `Dear ${inq.name},\n\nThank you for reaching out to ${inq.division?.name || 'MiztahRanking Enterprises Limited'}.\n\n`);
+    setReplyStatus('RESOLVED');
+  };
+
+  const submitReply = async (e: FormEvent, inquiryId: string) => {
+    e.preventDefault();
+    setSendingReply(true);
+    try {
+      const res = await adminApi.replyToInquiry(inquiryId, {
+        subject: replySubject,
+        body: replyBody,
+        status: replyStatus,
+      });
+      setActiveReplyId(null);
+      setReplyBody('');
+      await onRefresh(
+        res.mailResult.sent
+          ? `Reply emailed to customer (${res.mailResult.provider}) and saved.`
+          : 'Reply saved in portal & status tracker (configure BREVO_API_KEY or SMTP on Render for automatic email delivery).',
+      );
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Failed to send reply');
+    } finally {
+      setSendingReply(false);
+    }
+  };
 
   const changeStatus = async (
     id: string,
@@ -1741,46 +1797,181 @@ function InquiriesPanel({
         <p className="muted-copy">No inquiries in this view.</p>
       ) : (
         <div className="admin-list">
-          {filtered.map((inq) => (
-            <div className="admin-list-row inquiry-row" key={inq.id}>
-              <div>
-                <div className="row-head">
-                  <b>{inq.subject}</b>
-                  <StatusBadge status={inq.status} />
+          {filtered.map((inq) => {
+            const waUrl = inq.phone ? toWhatsAppUrl(inq.phone, inq) : '';
+            const refCode = inq.referenceCode || inq.id.slice(0, 8).toUpperCase();
+            return (
+              <div className="admin-list-row inquiry-card-full" key={inq.id}>
+                <div className="inquiry-card-top">
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="row-head inquiry-meta-badges">
+                      <span className="status-badge badge-gold">{refCode}</span>
+                      <b>{inq.subject}</b>
+                      <StatusBadge status={inq.status} />
+                      {inq.aiHandled && (
+                        <span className="status-badge badge-success">
+                          <Bot size={12} style={{ marginRight: 4 }} />
+                          AI Auto-Replied
+                        </span>
+                      )}
+                    </div>
+                    <small>
+                      {inq.division?.name || 'Corporate'} · From: {inq.name} (
+                      {inq.email})
+                      {inq.phone ? ` · ${inq.phone}` : ''}
+                      {inq.company ? ` · ${inq.company}` : ''} ·{' '}
+                      {new Date(inq.createdAt).toLocaleString()}
+                    </small>
+                    <p>{inq.message}</p>
+                    {inq.aiNote && (
+                      <div className="inquiry-ai-note">
+                        <b>MiztahAI Triage:</b> {inq.aiNote}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="inquiry-controls">
+                    <button
+                      type="button"
+                      className="btn-gold"
+                      style={{ padding: '7px 12px', fontSize: 12 }}
+                      onClick={() => openReplyComposer(inq)}
+                    >
+                      <Reply size={14} />{' '}
+                      {activeReplyId === inq.id ? 'Close' : 'Reply'}
+                    </button>
+                    <a
+                      className="filter-pill"
+                      href={`mailto:${inq.email}?subject=${encodeURIComponent(`Re: ${inq.subject} [${refCode}]`)}`}
+                      title="Open in Email App"
+                    >
+                      <Mail size={14} /> Email
+                    </a>
+                    {waUrl && (
+                      <a
+                        className="filter-pill"
+                        href={waUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Reply on WhatsApp"
+                      >
+                        <MessageCircle size={14} /> WhatsApp
+                      </a>
+                    )}
+                    <select
+                      value={inq.status}
+                      onChange={(e) =>
+                        changeStatus(
+                          inq.id,
+                          e.target.value as ContactInquiry['status'],
+                        )
+                      }
+                    >
+                      <option value="NEW">NEW</option>
+                      <option value="IN_PROGRESS">IN_PROGRESS</option>
+                      <option value="RESOLVED">RESOLVED</option>
+                    </select>
+                    <button
+                      className="danger"
+                      onClick={() => handleDelete(inq.id)}
+                      title="Delete"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
                 </div>
-                <small>
-                  {inq.division?.name || 'Corporate'} · From: {inq.name} (
-                  {inq.email})
-                  {inq.phone ? ` · ${inq.phone}` : ''}
-                  {inq.company ? ` · ${inq.company}` : ''} ·{' '}
-                  {new Date(inq.createdAt).toLocaleString()}
-                </small>
-                <p>{inq.message}</p>
+
+                {inq.replies && inq.replies.length > 0 && (
+                  <div className="inquiry-replies-thread">
+                    {inq.replies.map((r) => (
+                      <div className="inquiry-reply-bubble" key={r.id}>
+                        <div className="row-head">
+                          <b>
+                            {r.senderType === 'AI_AUTO' ? 'MiztahAI Auto-Responder' : r.senderName}
+                          </b>
+                          <span className="status-badge badge-muted">
+                            Email: {r.deliveryStatus || 'SENT'}
+                          </span>
+                          <small>{new Date(r.createdAt).toLocaleString()}</small>
+                        </div>
+                        <p>{r.body}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {activeReplyId === inq.id && (
+                  <form
+                    className="admin-form inquiry-reply-form"
+                    onSubmit={(e) => void submitReply(e, inq.id)}
+                  >
+                    <div className="admin-card-head" style={{ marginBottom: 6 }}>
+                      <b>Official Reply to {inq.email}</b>
+                      {inq.aiDraftReply && (
+                        <button
+                          type="button"
+                          className="filter-pill"
+                          onClick={() => setReplyBody(inq.aiDraftReply || '')}
+                        >
+                          Use AI Draft
+                        </button>
+                      )}
+                    </div>
+                    <div className="form-grid-2">
+                      <label>
+                        Email Subject
+                        <input
+                          value={replySubject}
+                          onChange={(e) => setReplySubject(e.target.value)}
+                          required
+                        />
+                      </label>
+                      <label>
+                        Set Inquiry Status After Reply
+                        <select
+                          value={replyStatus}
+                          onChange={(e) =>
+                            setReplyStatus(e.target.value as ContactInquiry['status'])
+                          }
+                        >
+                          <option value="IN_PROGRESS">IN_PROGRESS</option>
+                          <option value="RESOLVED">RESOLVED</option>
+                          <option value="NEW">NEW</option>
+                        </select>
+                      </label>
+                    </div>
+                    <label>
+                      Reply Message *
+                      <textarea
+                        rows={4}
+                        required
+                        value={replyBody}
+                        onChange={(e) => setReplyBody(e.target.value)}
+                        placeholder="Write your response to the client..."
+                      />
+                    </label>
+                    <div className="form-actions-row">
+                      <button
+                        className="btn-gold"
+                        type="submit"
+                        disabled={sendingReply}
+                      >
+                        <Send size={14} />{' '}
+                        {sendingReply ? 'Sending...' : 'Send Official Reply'}
+                      </button>
+                      <button
+                        type="button"
+                        className="filter-pill"
+                        onClick={() => setActiveReplyId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
-              <div className="inquiry-controls">
-                <select
-                  value={inq.status}
-                  onChange={(e) =>
-                    changeStatus(
-                      inq.id,
-                      e.target.value as ContactInquiry['status'],
-                    )
-                  }
-                >
-                  <option value="NEW">NEW</option>
-                  <option value="IN_PROGRESS">IN_PROGRESS</option>
-                  <option value="RESOLVED">RESOLVED</option>
-                </select>
-                <button
-                  className="danger"
-                  onClick={() => handleDelete(inq.id)}
-                  title="Delete"
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

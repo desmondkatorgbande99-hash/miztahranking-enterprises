@@ -26,6 +26,24 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return payload as T;
 }
 
+export interface InquiryStatusLookup {
+  referenceCode: string;
+  name: string;
+  subject: string;
+  status: 'NEW' | 'IN_PROGRESS' | 'RESOLVED';
+  aiHandled: boolean;
+  createdAt: string;
+  division?: { name: string; slug: string | null } | null;
+  replies: Array<{
+    id: string;
+    senderType: string;
+    senderName: string;
+    subject: string;
+    body: string;
+    createdAt: string;
+  }>;
+}
+
 export const loungeApi = {
   getDivision: () =>
     request<DivisionInfo>(`/api/businesses/${DIVISION_SLUG}`),
@@ -43,8 +61,13 @@ export const loungeApi = {
     subject: string;
     message: string;
   }) =>
-    request<{ message: string; id: string }>('/api/contact', {
+    request<{ message: string; id: string; referenceCode: string }>('/api/contact', {
       method: 'POST',
       body: JSON.stringify({ ...data, divisionSlug: DIVISION_SLUG }),
+    }),
+  checkContactStatus: (data: { referenceCode: string; email: string }) =>
+    request<InquiryStatusLookup>('/api/contact/status', {
+      method: 'POST',
+      body: JSON.stringify(data),
     }),
 };

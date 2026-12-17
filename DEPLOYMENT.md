@@ -40,6 +40,9 @@ git push -u origin main
      - `JWT_SECRET=<long random string>`
      - `AI_PROVIDER=gemini`
      - `GEMINI_API_KEY=<your Google AI Studio Gemini API key>`
+     - `BREVO_API_KEY=<free Brevo transactional email API key — recommended for phone alerts & customer replies on Render Free Tier>`
+     - `EMAIL_FROM=miztahrankingenterprisesltd@gmail.com`
+     - `EMAIL_FROM_NAME=MiztahRanking Enterprises`
      - `CLIENT_URL=https://<parent>.vercel.app,https://<techhub>.vercel.app,https://<lounge>.vercel.app,https://<agri>.vercel.app`
 3. Run schema push & seed once against the production database:
    ```bash

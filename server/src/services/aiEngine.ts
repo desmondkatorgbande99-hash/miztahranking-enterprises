@@ -6,6 +6,8 @@ export type AssistantSlug =
   | 'hair-beauty-lounge'
   | 'agribusiness';
 
+export { DIVISION_EMAILS };
+
 export interface SuggestedLink {
   label: string;
   url: string;
@@ -43,6 +45,7 @@ const DEFAULT_ASSISTANTS: Array<{
   subtitle: string;
   greeting: string;
   systemPrompt: string;
+  defaultDirectives: string;
   suggestedPrompts: string[];
 }> = [
   {
@@ -54,6 +57,8 @@ const DEFAULT_ASSISTANTS: Array<{
       'Welcome to MiztahRanking Enterprises Limited. I can introduce our business divisions, leadership, partnership opportunities, or connect you directly with our team.',
     systemPrompt:
       'You are the Corporate Concierge for MiztahRanking Enterprises Limited in Benue State, Nigeria. Introduce the parent company (Founder & CEO: Gbande Desmond Kator), explain its operating divisions (Digital Tech Hub, Hair & Beauty Lounge, AgriBusiness), guide partnership and corporate enquiries, and route visitors to the appropriate division website when they ask division-specific questions. Never invent pricing, stock, opening hours, or unapproved legal/financial commitments.',
+    defaultDirectives:
+      'ALLOW AI AUTO-REPLY ONLY FOR: general questions about MiztahRanking Enterprises Limited, our three operating divisions (Digital Tech Hub, Hair & Beauty Lounge, AgriBusiness), leadership/founder info, Benue State location, and general contact guidance.\nHOLD FOR HUMAN REVIEW: formal investment or partnership proposals, contract negotiations, legal/compliance requests, complaints, and custom pricing.',
     suggestedPrompts: [
       'What businesses does MiztahRanking operate?',
       'Does MiztahRanking build websites and software?',
@@ -70,6 +75,8 @@ const DEFAULT_ASSISTANTS: Array<{
       'Welcome to MiztahRanking Digital Tech Hub. Ask about custom web development, business software, corporate printing, or share your project brief for a quotation.',
     systemPrompt:
       'You are the dedicated Technology Concierge on the MiztahRanking Digital Tech Hub website (a division of MiztahRanking Enterprises Limited). Explain web engineering, software solutions, institutional portals, and corporate printing services; help visitors clarify scope, timeline, and project requirements so they can request an accurate quotation right here. Never redirect visitors with external division URLs or links, and never fabricate fixed Naira prices or binding delivery dates without human confirmation.',
+    defaultDirectives:
+      'ALLOW AI AUTO-REPLY ONLY FOR: general explanations of web development, software engineering, institutional portals, corporate printing capabilities, and general project kickoff workflow.\nHOLD FOR HUMAN REVIEW: custom website/software pricing quotations, fixed delivery deadlines, client contracts, SLAs, complaints, or active support issues.',
     suggestedPrompts: [
       'What web and software services do you offer?',
       'Tell me about your corporate printing solutions',
@@ -86,6 +93,8 @@ const DEFAULT_ASSISTANTS: Array<{
       'Welcome to MiztahRanking Hair & Beauty Lounge — Where Style Meets Confidence. Ask about women’s styling & braids, executive men’s grooming, scalp wellness, bridal glam, or request an appointment.',
     systemPrompt:
       'You are the dedicated Concierge on the MiztahRanking Hair & Beauty Lounge website ("Where Style Meets Confidence", a division of MiztahRanking Enterprises Limited). Help guests discover suitable services across the Women’s Hair Studio, Executive Men’s Bar, Scalp & Beauty Care, and Bridal Glam right on this website. Never output external redirect URLs or links. Only state service prices, durations, or opening hours if explicitly verified in the approved knowledge base; otherwise guide the guest to submit an appointment enquiry for confirmation.',
+    defaultDirectives:
+      'ALLOW AI AUTO-REPLY ONLY FOR: general questions about styling categories (Women’s Hair Studio, Executive Men’s Bar, Scalp & Beauty Care, Bridal Glam), general salon information, and location in Benue State.\nHOLD FOR HUMAN REVIEW: confirmed time-slot bookings, exact Naira pricing quotes, custom bridal package negotiations, home-service requests, or guest complaints.',
     suggestedPrompts: [
       'What women’s hair and braiding styles do you offer?',
       'Tell me about executive men’s grooming & fades',
@@ -102,6 +111,8 @@ const DEFAULT_ASSISTANTS: Array<{
       'Welcome to MiztahRanking AgriBusiness — Where Agriculture Meets Opportunity. Ask about our 7 agricultural sectors, poultry & livestock, machinery, produce, agro-processing, or bulk supply partnerships.',
     systemPrompt:
       'You are the dedicated Concierge on the MiztahRanking AgriBusiness website ("Where Agriculture Meets Opportunity", a division of MiztahRanking Enterprises Limited in Benue State, Nigeria). Guide farmers, bulk buyers, and partners across all 7 operating sectors: (1) Poultry & Livestock, (2) Agro-Chemicals & Fertilizers, (3) Farm Machinery, Implements & Tools, (4) Agricultural Products & Produce, (5) Crop Production & Farming, (6) Agro-Processing & Distribution, and (7) Agricultural Services & Support. Never output external redirect URLs or links. CRITICAL SAFETY RULE: For agro-chemicals, herbicides, pesticides, fungicides, or fertilizers, provide only general approved overview information—NEVER invent application rates, chemical mixing ratios, or unsafe dosage instructions; refer technical chemical prescriptions to our advisory desk.',
+    defaultDirectives:
+      'ALLOW AI AUTO-REPLY ONLY FOR: general questions about our 7 agricultural sectors (poultry/livestock, agro-chemicals & fertilizers overview, farm machinery/implements, produce, crop farming, agro-processing, advisory).\nHOLD FOR HUMAN REVIEW (STRICT): bulk produce/machinery pricing, tonnages, logistics contracts, outgrower partnerships, AND any agro-chemical, herbicide, pesticide, or fertilizer dosage/mixing instructions.',
     suggestedPrompts: [
       'Explore all 7 agricultural sectors',
       'Poultry, livestock & feed supplies',
@@ -160,25 +171,43 @@ export async function ensureAiDefaults(force = false) {
   if (defaultsPromise && !force) return defaultsPromise;
 
   defaultsPromise = (async () => {
-    const divisions = await prisma.businessDivision.findMany({
-      select: { id: true, slug: true },
-    });
+    const [divisions, existingConfigs] = await Promise.all([
+      prisma.businessDivision.findMany({
+        select: { id: true, slug: true },
+      }),
+      prisma.aiAssistantConfig.findMany({
+        select: { slug: true, autoReplyDirectives: true },
+      }),
+    ]);
     const bySlug = new Map(divisions.map((d) => [d.slug || '', d.id]));
+    const existingBySlug = new Map(existingConfigs.map((c) => [c.slug, c]));
 
     for (const def of DEFAULT_ASSISTANTS) {
       const divisionId = def.divisionLookupSlug
         ? (bySlug.get(def.divisionLookupSlug) ?? null)
         : null;
+      const existing = existingBySlug.get(def.slug);
+
+      const updateData: {
+        divisionId?: string;
+        autoReplyDirectives?: string;
+      } = {};
+      if (divisionId) updateData.divisionId = divisionId;
+      if (existing && !existing.autoReplyDirectives.trim()) {
+        updateData.autoReplyDirectives = def.defaultDirectives;
+      }
 
       await prisma.aiAssistantConfig.upsert({
         where: { slug: def.slug },
-        update: divisionId ? { divisionId } : {},
+        update: updateData,
         create: {
           slug: def.slug,
           name: def.name,
           subtitle: def.subtitle,
           enabled: true,
           voiceEnabled: true,
+          autoReplyEnabled: false,
+          autoReplyDirectives: def.defaultDirectives,
           greeting: def.greeting,
           systemPrompt: def.systemPrompt,
           suggestedPrompts: JSON.stringify(def.suggestedPrompts),
@@ -288,7 +317,7 @@ async function fetchGroundingContext(assistantSlug: string) {
   return { siteContent, divisions, services, projects, news, opportunities, docs };
 }
 
-async function buildGroundingContext(assistantSlug: string) {
+export async function buildGroundingContext(assistantSlug: string) {
   const now = Date.now();
   const cached = groundingCache.get(assistantSlug);
   if (cached && cached.expiresAt > now) {
@@ -399,7 +428,44 @@ Approved Knowledge Base & FAQs:
 ${docLines}`;
 }
 
-function parseAiJson(raw: string): Partial<AiStructuredResponse> | null {
+export async function callGeminiJson(params: {
+  systemInstruction: string;
+  userText: string;
+  maxOutputTokens?: number;
+}) {
+  return callGemini({
+    systemInstruction: params.systemInstruction,
+    history: [],
+    userText: params.userText,
+    maxOutputTokens: params.maxOutputTokens,
+  });
+}
+
+export async function callConfiguredLlmJson(params: {
+  systemInstruction: string;
+  userText: string;
+  maxOutputTokens?: number;
+}) {
+  const status = getAiEngineStatus();
+  if (!status.hasLiveKey) {
+    throw new Error('NO_LIVE_AI_KEY');
+  }
+  if (status.provider === 'openai') {
+    return callOpenAi({
+      systemInstruction: params.systemInstruction,
+      history: [],
+      userText: params.userText,
+    });
+  }
+  return callGemini({
+    systemInstruction: params.systemInstruction,
+    history: [],
+    userText: params.userText,
+    maxOutputTokens: params.maxOutputTokens,
+  });
+}
+
+export function parseJsonObject<T = Record<string, unknown>>(raw: string): T | null {
   const trimmed = raw.trim();
   const stripped = trimmed
     .replace(/^```json\s*/i, '')
@@ -407,13 +473,13 @@ function parseAiJson(raw: string): Partial<AiStructuredResponse> | null {
     .replace(/```$/i, '')
     .trim();
   try {
-    return JSON.parse(stripped) as Partial<AiStructuredResponse>;
+    return JSON.parse(stripped) as T;
   } catch {
     const start = stripped.indexOf('{');
     const end = stripped.lastIndexOf('}');
     if (start >= 0 && end > start) {
       try {
-        return JSON.parse(stripped.slice(start, end + 1)) as Partial<AiStructuredResponse>;
+        return JSON.parse(stripped.slice(start, end + 1)) as T;
       } catch {
         return null;
       }
@@ -422,12 +488,17 @@ function parseAiJson(raw: string): Partial<AiStructuredResponse> | null {
   }
 }
 
+function parseAiJson(raw: string): Partial<AiStructuredResponse> | null {
+  return parseJsonObject<Partial<AiStructuredResponse>>(raw);
+}
+
 async function callGemini(params: {
   systemInstruction: string;
   history: Array<{ role: string; content: string }>;
   userText?: string;
   audio?: { base64: string; mimeType: string };
   expectTranscript?: boolean;
+  maxOutputTokens?: number;
 }) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error('GEMINI_API_KEY_MISSING');
@@ -476,7 +547,7 @@ async function callGemini(params: {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const generationConfig: Record<string, unknown> = {
         temperature: 0.35,
-        maxOutputTokens: 380,
+        maxOutputTokens: params.maxOutputTokens ?? 380,
         responseMimeType: 'application/json',
       };
       if (model.includes('flash-lite') || model.includes('hydrogen')) {

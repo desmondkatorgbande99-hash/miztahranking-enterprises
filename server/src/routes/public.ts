@@ -2,6 +2,10 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
+import {
+  generateInquiryReferenceCode,
+  processInquiryAutomation,
+} from '../services/inquiryAutomation.js';
 
 export const publicRouter = Router();
 
@@ -10,6 +14,12 @@ const contactLimiter = createRateLimiter({
   max: 10,
   message:
     'Too many enquiries submitted. Please wait a few minutes and try again.',
+});
+
+const statusLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: 'Too many status checks. Please wait a few minutes and try again.',
 });
 
 async function resolveDivisionId(req: Request): Promise<string | null | undefined> {
@@ -211,8 +221,11 @@ publicRouter.post('/contact', contactLimiter, async (req, res, next) => {
       resolvedDivisionId = div?.id ?? null;
     }
 
+    const referenceCode = generateInquiryReferenceCode();
+
     const inquiry = await prisma.contactInquiry.create({
       data: {
+        referenceCode,
         name: parsed.data.name,
         email: parsed.data.email,
         phone: parsed.data.phone,
@@ -222,10 +235,76 @@ publicRouter.post('/contact', contactLimiter, async (req, res, next) => {
         divisionId: resolvedDivisionId,
       },
     });
+
+    void processInquiryAutomation(inquiry.id);
+
     return res.status(201).json({
       message:
         'Thank you. Your enquiry has been received by MiztahRanking Enterprises Limited.',
       id: inquiry.id,
+      referenceCode: inquiry.referenceCode,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+const statusCheckSchema = z.object({
+  referenceCode: z
+    .string()
+    .trim()
+    .min(4, 'Please enter your reference code (e.g. MR-XXXXXX)')
+    .max(30),
+  email: z.string().trim().email('Please enter the email used for the enquiry'),
+});
+
+publicRouter.post('/contact/status', statusLimiter, async (req, res, next) => {
+  try {
+    const parsed = statusCheckSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: parsed.error.issues[0]?.message || 'Please check your lookup fields',
+      });
+    }
+
+    const ref = parsed.data.referenceCode.toUpperCase();
+    const inquiry = await prisma.contactInquiry.findFirst({
+      where: {
+        referenceCode: { equals: ref, mode: 'insensitive' },
+        email: { equals: parsed.data.email, mode: 'insensitive' },
+      },
+      include: {
+        division: { select: { name: true, slug: true } },
+        replies: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            senderType: true,
+            senderName: true,
+            subject: true,
+            body: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+
+    if (!inquiry) {
+      return res.status(404).json({
+        message:
+          'No enquiry matched that reference code and email address. Please verify both and try again.',
+      });
+    }
+
+    return res.json({
+      referenceCode: inquiry.referenceCode,
+      name: inquiry.name,
+      subject: inquiry.subject,
+      status: inquiry.status,
+      aiHandled: inquiry.aiHandled,
+      createdAt: inquiry.createdAt,
+      division: inquiry.division,
+      replies: inquiry.replies,
     });
   } catch (err) {
     return next(err);

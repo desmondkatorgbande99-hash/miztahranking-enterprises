@@ -13,6 +13,7 @@ import {
   streamJarvisSpeech,
   synthesizeJarvisSpeech,
 } from '../services/aiEngine.js';
+import { getEmailEngineStatus } from '../services/mailer.js';
 
 export const adminAiRouter = Router();
 adminAiRouter.use(express.json({ limit: '8mb' }));
@@ -72,9 +73,11 @@ adminAiRouter.get('/overview', async (req: AuthenticatedRequest, res, next) => {
       ]);
 
     const engine = getAiEngineStatus();
+    const email = getEmailEngineStatus();
 
     return res.json({
       engine,
+      email,
       counts: {
         activeAssistants: assistants.filter((a) => a.enabled).length,
         totalAssistants: assistants.length,
@@ -121,6 +124,8 @@ adminAiRouter.put(
           subtitle: z.string().trim().max(120).optional(),
           enabled: z.boolean().optional(),
           voiceEnabled: z.boolean().optional(),
+          autoReplyEnabled: z.boolean().optional(),
+          autoReplyDirectives: z.string().trim().max(4000).optional(),
           greeting: z.string().trim().min(5).max(1000).optional(),
           systemPrompt: z.string().trim().min(10).max(4000).optional(),
           suggestedPrompts: z.array(z.string().trim().min(2).max(120)).max(6).optional(),
@@ -138,6 +143,12 @@ adminAiRouter.put(
           ...(data.enabled !== undefined ? { enabled: data.enabled } : {}),
           ...(data.voiceEnabled !== undefined
             ? { voiceEnabled: data.voiceEnabled }
+            : {}),
+          ...(data.autoReplyEnabled !== undefined
+            ? { autoReplyEnabled: data.autoReplyEnabled }
+            : {}),
+          ...(data.autoReplyDirectives !== undefined
+            ? { autoReplyDirectives: data.autoReplyDirectives }
             : {}),
           ...(data.greeting !== undefined ? { greeting: data.greeting } : {}),
           ...(data.systemPrompt !== undefined

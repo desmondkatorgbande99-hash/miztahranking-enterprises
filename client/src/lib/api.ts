@@ -4,6 +4,8 @@ import type {
   AdminUser,
   BusinessDivision,
   ContactInquiry,
+  InquiryReply,
+  InquiryStatusLookup,
   NewsPost,
   OpportunityItem,
   ProjectItem,
@@ -87,8 +89,15 @@ export const publicApi = {
     company?: string;
     subject: string;
     message: string;
+    divisionSlug?: string;
+    divisionId?: string;
   }) =>
-    request<{ message: string; id: string }>('/api/contact', {
+    request<{ message: string; id: string; referenceCode: string }>('/api/contact', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  checkContactStatus: (data: { referenceCode: string; email: string }) =>
+    request<InquiryStatusLookup>('/api/contact/status', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
@@ -254,6 +263,23 @@ export const adminApi = {
       auth: true,
       body: JSON.stringify({ status }),
     }),
+  replyToInquiry: (
+    id: string,
+    data: {
+      subject?: string;
+      body: string;
+      status?: ContactInquiry['status'];
+    },
+  ) =>
+    request<{
+      reply: InquiryReply;
+      inquiry: ContactInquiry | null;
+      mailResult: { sent: boolean; status: string; provider: string; error?: string };
+    }>(`/api/admin/inquiries/${id}/reply`, {
+      method: 'POST',
+      auth: true,
+      body: JSON.stringify(data),
+    }),
   deleteInquiry: (id: string) =>
     request<void>(`/api/admin/inquiries/${id}`, {
       method: 'DELETE',
@@ -304,6 +330,11 @@ export const adminApi = {
         hasGemini: boolean;
         hasOpenai: boolean;
       };
+      email?: {
+        configured: boolean;
+        provider: string;
+        senderEmail: string;
+      };
       counts: {
         activeAssistants: number;
         totalAssistants: number;
@@ -319,6 +350,8 @@ export const adminApi = {
         subtitle: string;
         enabled: boolean;
         voiceEnabled: boolean;
+        autoReplyEnabled: boolean;
+        autoReplyDirectives: string;
         greeting: string;
         systemPrompt: string;
         suggestedPrompts: string[];
@@ -334,6 +367,8 @@ export const adminApi = {
       subtitle?: string;
       enabled?: boolean;
       voiceEnabled?: boolean;
+      autoReplyEnabled?: boolean;
+      autoReplyDirectives?: string;
       greeting?: string;
       systemPrompt?: string;
       suggestedPrompts?: string[];

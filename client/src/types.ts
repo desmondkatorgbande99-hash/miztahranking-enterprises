@@ -95,8 +95,21 @@ export interface OpportunityItem {
   createdAt: string;
 }
 
+export interface InquiryReply {
+  id: string;
+  inquiryId?: string;
+  senderType: 'ADMIN' | 'AI_AUTO' | string;
+  senderName: string;
+  subject: string;
+  body: string;
+  deliveryStatus?: string;
+  deliveryError?: string;
+  createdAt: string;
+}
+
 export interface ContactInquiry {
   id: string;
+  referenceCode?: string;
   name: string;
   email: string;
   phone: string;
@@ -104,9 +117,24 @@ export interface ContactInquiry {
   subject: string;
   message: string;
   status: 'NEW' | 'IN_PROGRESS' | 'RESOLVED';
+  aiHandled?: boolean;
+  aiNote?: string;
+  aiDraftReply?: string;
   divisionId: string | null;
   division?: DivisionRef | null;
+  replies?: InquiryReply[];
   createdAt: string;
+}
+
+export interface InquiryStatusLookup {
+  referenceCode: string;
+  name: string;
+  subject: string;
+  status: 'NEW' | 'IN_PROGRESS' | 'RESOLVED';
+  aiHandled: boolean;
+  createdAt: string;
+  division?: { name: string; slug: string | null } | null;
+  replies: InquiryReply[];
 }
 
 export interface AdminUser {

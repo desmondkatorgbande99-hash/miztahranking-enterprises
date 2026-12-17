@@ -1392,3 +1392,91 @@ button {
     gap: 8px;
   }
 }
+
+
+/* Enquiry Reference & Status Tracker */
+.status-lookup-card {
+  margin-top: 28px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  border-radius: 6px;
+  padding: 24px;
+}
+
+.status-lookup-card h3 {
+  margin: 0 0 6px;
+  font-family: 'Playfair Display', serif;
+  font-size: 20px;
+  color: var(--text-primary);
+}
+
+.status-lookup-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 14px;
+}
+
+.status-lookup-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.status-lookup-form input {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  padding: 11px 12px;
+  font-size: 13px;
+  border-radius: 4px;
+}
+
+.status-ref-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--surface-alt);
+  border: 1px dashed var(--accent-gold);
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.status-ref-box code {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-size: 14px;
+}
+
+.status-result-box {
+  margin-top: 18px;
+  padding: 18px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+}
+
+.status-reply-item {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-gold);
+  border-radius: 4px;
+}
+
+.status-reply-item p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 720px) {
+  .status-lookup-form {
+    grid-template-columns: 1fr;
+  }
+}

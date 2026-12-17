@@ -9,6 +9,10 @@ import {
   streamJarvisSpeech,
   synthesizeJarvisSpeech,
 } from '../services/aiEngine.js';
+import {
+  generateInquiryReferenceCode,
+  processInquiryAutomation,
+} from '../services/inquiryAutomation.js';
 
 export const aiRouter = Router();
 aiRouter.use(express.json({ limit: '8mb' }));
@@ -257,8 +261,11 @@ aiRouter.post('/handover', handoverLimiter, async (req, res, next) => {
       select: { divisionId: true, name: true },
     });
 
+    const referenceCode = generateInquiryReferenceCode();
+
     const inquiry = await prisma.contactInquiry.create({
       data: {
+        referenceCode,
         name,
         email,
         phone,
@@ -283,10 +290,13 @@ aiRouter.post('/handover', handoverLimiter, async (req, res, next) => {
         .catch(() => {});
     }
 
+    void processInquiryAutomation(inquiry.id);
+
     return res.status(201).json({
       inquiryId: inquiry.id,
+      referenceCode: inquiry.referenceCode,
       message:
-        'Your request has been handed over to our team and logged in the MiztahRanking dashboard.',
+        `Your request has been logged (Ref: ${inquiry.referenceCode}) and our team has been alerted.`,
     });
   } catch (err) {
     return next(err);

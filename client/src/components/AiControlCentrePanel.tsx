@@ -35,6 +35,7 @@ export function AiControlCentrePanel({
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
   const [editGreeting, setEditGreeting] = useState('');
   const [editPrompt, setEditPrompt] = useState('');
+  const [editDirectives, setEditDirectives] = useState('');
 
   // Knowledge form
   const [docTitle, setDocTitle] = useState('');
@@ -178,12 +179,16 @@ export function AiControlCentrePanel({
 
   const toggleAssistantFlag = async (
     slug: string,
-    field: 'enabled' | 'voiceEnabled',
+    field: 'enabled' | 'voiceEnabled' | 'autoReplyEnabled',
     val: boolean,
   ) => {
     try {
       await adminApi.updateAiAssistant(slug, { [field]: val });
-      onNotify('Assistant setting updated.');
+      onNotify(
+        field === 'autoReplyEnabled'
+          ? `AI Inquiry Auto-Reply ${val ? 'enabled' : 'disabled'} under your directives.`
+          : 'Assistant setting updated.',
+      );
       await loadAll();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Update failed', 'err');
@@ -195,9 +200,10 @@ export function AiControlCentrePanel({
       await adminApi.updateAiAssistant(slug, {
         greeting: editGreeting,
         systemPrompt: editPrompt,
+        autoReplyDirectives: editDirectives,
       });
       setEditingSlug(null);
-      onNotify('Assistant prompt & greeting saved.');
+      onNotify('Assistant prompt, greeting & auto-reply directives saved.');
       await loadAll();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Save failed', 'err');
@@ -264,6 +270,30 @@ export function AiControlCentrePanel({
           }
         >
           {data.engine.hasLiveKey ? 'LIVE AI CONNECTED' : 'DB GROUNDED READY'}
+        </span>
+      </div>
+
+      <div className="admin-card ai-engine-banner">
+        <div>
+          <small className="ai-banner-kicker">PHONE EMAIL ALERTS &amp; CUSTOMER REPLY ENGINE</small>
+          <h3>
+            Delivery Transport:{' '}
+            <code>{(data.email?.provider || 'NONE').toUpperCase()}</code>
+          </h3>
+          <p className="muted-copy" style={{ marginBottom: 0 }}>
+            {data.email?.configured
+              ? `Live email alerts to division Gmail inboxes and customer replies are active from ${data.email.senderEmail}.`
+              : 'Add BREVO_API_KEY (recommended on Render Free Tier) or SMTP_USER + SMTP_PASS on Render so every inquiry alerts your phone Gmail inbox and sends customer replies automatically.'}
+          </p>
+        </div>
+        <span
+          className={
+            data.email?.configured
+              ? 'status-badge badge-success'
+              : 'status-badge badge-gold'
+          }
+        >
+          {data.email?.configured ? 'EMAIL ALERTS LIVE' : 'AWAITING EMAIL KEY'}
         </span>
       </div>
 
@@ -376,9 +406,23 @@ export function AiControlCentrePanel({
                   >
                     {ast.enabled ? 'Enabled' : 'Paused'}
                   </span>
+                  <span
+                    className={
+                      ast.autoReplyEnabled
+                        ? 'status-badge badge-success'
+                        : 'status-badge badge-muted'
+                    }
+                  >
+                    {ast.autoReplyEnabled ? 'Auto-Reply: ON' : 'Auto-Reply: OFF'}
+                  </span>
                 </div>
                 <small>{ast.subtitle}</small>
                 <p>{ast.greeting}</p>
+                {ast.autoReplyDirectives && (
+                  <p className="muted-copy" style={{ fontSize: 12, marginTop: 4 }}>
+                    <b>Auto-Reply Directives:</b> {ast.autoReplyDirectives}
+                  </p>
+                )}
 
                 {editingSlug === ast.slug && (
                   <div className="admin-form" style={{ marginTop: 12 }}>
@@ -396,6 +440,15 @@ export function AiControlCentrePanel({
                         rows={4}
                         value={editPrompt}
                         onChange={(e) => setEditPrompt(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Inquiry Auto-Reply Directives (Controls Which Emails AI Can Answer Automatically)
+                      <textarea
+                        rows={4}
+                        value={editDirectives}
+                        onChange={(e) => setEditDirectives(e.target.value)}
+                        placeholder="Specify ALLOW and HOLD FOR HUMAN REVIEW rules..."
                       />
                     </label>
                     <div className="form-actions-row">
@@ -441,13 +494,26 @@ export function AiControlCentrePanel({
                 </button>
                 <button
                   type="button"
+                  onClick={() =>
+                    void toggleAssistantFlag(
+                      ast.slug,
+                      'autoReplyEnabled',
+                      !ast.autoReplyEnabled,
+                    )
+                  }
+                >
+                  {ast.autoReplyEnabled ? 'Auto-Reply: On' : 'Auto-Reply: Off'}
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setEditingSlug(ast.slug);
                     setEditGreeting(ast.greeting);
                     setEditPrompt(ast.systemPrompt);
+                    setEditDirectives(ast.autoReplyDirectives || '');
                   }}
                 >
-                  Edit Prompt
+                  Edit Prompt &amp; Directives
                 </button>
               </div>
             </div>

@@ -10,6 +10,7 @@ import {
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
+import { sendAdminInquiryReply } from '../services/inquiryAutomation.js';
 
 export const adminRouter = Router();
 
@@ -786,7 +787,10 @@ adminRouter.get('/inquiries', async (req: AuthenticatedRequest, res, next) => {
       await prisma.contactInquiry.findMany({
         where: getScopeFilter(req),
         orderBy: { createdAt: 'desc' },
-        include: { division: { select: { id: true, name: true, slug: true } } },
+        include: {
+          division: { select: { id: true, name: true, slug: true } },
+          replies: { orderBy: { createdAt: 'asc' } },
+        },
       }),
     );
   } catch (err) {
@@ -819,9 +823,57 @@ adminRouter.patch(
         await prisma.contactInquiry.update({
           where: { id },
           data: { status: data.status },
-          include: { division: { select: { id: true, name: true, slug: true } } },
+          include: {
+            division: { select: { id: true, name: true, slug: true } },
+            replies: { orderBy: { createdAt: 'asc' } },
+          },
         }),
       );
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+adminRouter.post(
+  '/inquiries/:id/reply',
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const data = parseBody(
+        z.object({
+          subject: z.string().trim().max(220).optional(),
+          body: z
+            .string()
+            .trim()
+            .min(3, 'Please write a reply message (at least 3 characters)')
+            .max(6000),
+          status: z.enum(['NEW', 'IN_PROGRESS', 'RESOLVED']).optional(),
+        }),
+        req.body,
+        res,
+      );
+      if (!data) return;
+
+      const id = String(req.params.id);
+      const existing = await prisma.contactInquiry.findUnique({ where: { id } });
+      if (!existing) {
+        return res.status(404).json({ message: 'Inquiry not found' });
+      }
+      if (!canAccessRecord(req, existing.divisionId)) {
+        return res
+          .status(403)
+          .json({ message: 'Not permitted for this division' });
+      }
+
+      const result = await sendAdminInquiryReply({
+        inquiryId: existing.id,
+        adminName: req.admin?.name || 'MiztahRanking Desk',
+        subject: data.subject,
+        body: data.body,
+        nextStatus: data.status || 'RESOLVED',
+      });
+
+      return res.status(201).json(result);
     } catch (err) {
       return next(err);
     }
