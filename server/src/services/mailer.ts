@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 
 export interface EmailSendInput {
   to: string;
+  cc?: string;
   subject: string;
   text: string;
   html?: string;
@@ -116,6 +117,12 @@ export async function sendTransactionalEmail(
     };
   }
 
+  const ccEmail =
+    input.cc?.trim() &&
+    input.cc.trim().toLowerCase() !== input.to.trim().toLowerCase()
+      ? input.cc.trim()
+      : '';
+
   // 1) Brevo Transactional HTTPS API (works reliably on Render Free Tier)
   const brevoKey = process.env.BREVO_API_KEY?.trim();
   if (brevoKey) {
@@ -130,6 +137,7 @@ export async function sendTransactionalEmail(
         body: JSON.stringify({
           sender: { name: fromName, email: status.senderEmail },
           to: [{ email: input.to }],
+          ...(ccEmail ? { cc: [{ email: ccEmail }] } : {}),
           ...(input.replyTo ? { replyTo: { email: input.replyTo } } : {}),
           subject: input.subject,
           textContent: input.text,
@@ -168,6 +176,7 @@ export async function sendTransactionalEmail(
         body: JSON.stringify({
           from: `${fromName} <${status.senderEmail}>`,
           to: [input.to],
+          ...(ccEmail ? { cc: [ccEmail] } : {}),
           ...(input.replyTo ? { reply_to: input.replyTo } : {}),
           subject: input.subject,
           text: input.text,
@@ -209,6 +218,7 @@ export async function sendTransactionalEmail(
     await transporter.sendMail({
       from: `"${fromName}" <${status.senderEmail}>`,
       to: input.to,
+      ...(ccEmail ? { cc: ccEmail } : {}),
       replyTo: input.replyTo,
       subject: input.subject,
       text: input.text,

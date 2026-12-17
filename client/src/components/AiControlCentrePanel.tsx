@@ -55,6 +55,8 @@ export function AiControlCentrePanel({
   const [copilotBusy, setCopilotBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [emailTestNote, setEmailTestNote] = useState('');
 
   const loadAll = useCallback(async () => {
     try {
@@ -243,6 +245,29 @@ export function AiControlCentrePanel({
     }
   };
 
+  const runEmailTest = async () => {
+    setTestingEmail(true);
+    setEmailTestNote('');
+    try {
+      const res = await adminApi.sendTestEmail();
+      if (res.sent) {
+        const msg = `Test alert delivered to ${res.recipient} via ${res.provider.toUpperCase()} (from ${res.senderEmail}). Check your phone Gmail inbox or Spam folder.`;
+        setEmailTestNote(msg);
+        onNotify('Live test alert sent!');
+      } else {
+        const msg = `Delivery failed (${res.provider}): ${res.error || 'Unknown error'}`;
+        setEmailTestNote(msg);
+        onNotify(msg, 'err');
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Email test request failed';
+      setEmailTestNote(msg);
+      onNotify(msg, 'err');
+    } finally {
+      setTestingEmail(false);
+    }
+  };
+
   if (loading || !data) {
     return <div className="admin-card">Loading MiztahAI Control Centre...</div>;
   }
@@ -274,7 +299,7 @@ export function AiControlCentrePanel({
       </div>
 
       <div className="admin-card ai-engine-banner">
-        <div>
+        <div style={{ flex: 1, minWidth: 240 }}>
           <small className="ai-banner-kicker">PHONE EMAIL ALERTS &amp; CUSTOMER REPLY ENGINE</small>
           <h3>
             Delivery Transport:{' '}
@@ -282,19 +307,34 @@ export function AiControlCentrePanel({
           </h3>
           <p className="muted-copy" style={{ marginBottom: 0 }}>
             {data.email?.configured
-              ? `Live email alerts to division Gmail inboxes and customer replies are active from ${data.email.senderEmail}.`
+              ? `Live email alerts to division Gmail inboxes (+ CC to miztahrankingenterprisesltd@gmail.com) are active from ${data.email.senderEmail}.`
               : 'Add BREVO_API_KEY (recommended on Render Free Tier) or SMTP_USER + SMTP_PASS on Render so every inquiry alerts your phone Gmail inbox and sends customer replies automatically.'}
           </p>
+          {emailTestNote && (
+            <p className="muted-copy" style={{ marginTop: 8, marginBottom: 0, fontWeight: 600 }}>
+              {emailTestNote}
+            </p>
+          )}
         </div>
-        <span
-          className={
-            data.email?.configured
-              ? 'status-badge badge-success'
-              : 'status-badge badge-gold'
-          }
-        >
-          {data.email?.configured ? 'EMAIL ALERTS LIVE' : 'AWAITING EMAIL KEY'}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span
+            className={
+              data.email?.configured
+                ? 'status-badge badge-success'
+                : 'status-badge badge-gold'
+            }
+          >
+            {data.email?.configured ? 'EMAIL ALERTS LIVE' : 'AWAITING EMAIL KEY'}
+          </span>
+          <button
+            type="button"
+            className="filter-pill"
+            disabled={testingEmail}
+            onClick={() => void runEmailTest()}
+          >
+            {testingEmail ? 'Sending Test...' : 'Send Test Alert'}
+          </button>
+        </div>
       </div>
 
       <div className="stat-grid ai-stat-grid">

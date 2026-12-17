@@ -459,4 +459,17 @@ export const adminApi = {
         body: JSON.stringify({ text }),
       },
     ),
+
+  sendTestEmail: (to?: string) =>
+    request<{
+      recipient: string;
+      senderEmail: string;
+      sent: boolean;
+      provider: string;
+      error?: string;
+    }>('/api/admin/ai/test-email', {
+      method: 'POST',
+      auth: true,
+      body: JSON.stringify(to ? { to } : {}),
+    }),
 };

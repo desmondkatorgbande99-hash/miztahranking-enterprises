@@ -8,6 +8,7 @@ import {
   parseJsonObject,
 } from './aiEngine.js';
 import {
+  DIVISION_INBOX_MAP,
   resolveDivisionInbox,
   sendTransactionalEmail,
   textToBrandedHtml,
@@ -335,8 +336,9 @@ ${evalResult.replyBody}
 
 You can review this conversation or send a personal follow-up anytime in your Admin Portal -> Inquiries.`;
 
-      await sendTransactionalEmail({
+      const alertMail = await sendTransactionalEmail({
         to: divisionInbox.email,
+        cc: DIVISION_INBOX_MAP.corporate.email,
         replyTo: inquiry.email,
         subject: `[AI Auto-Replied · ${refCode}] ${divisionInbox.label}: ${inquiry.subject}`,
         text: alertBody,
@@ -347,6 +349,14 @@ You can review this conversation or send a personal follow-up anytime in your Ad
           footerNote: 'MiztahRanking Enterprise Alert Desk · Reply directly to reach the customer or manage inside /admin.',
         }),
       });
+      if (!alertMail.sent && alertMail.error) {
+        await prisma.contactInquiry.update({
+          where: { id: inquiry.id },
+          data: {
+            aiNote: `Auto-replied (${customerDeliveryStatus}): ${evalResult.reason} · Phone Alert Note: ${alertMail.error}`,
+          },
+        });
+      }
       return;
     }
 
@@ -359,26 +369,17 @@ You can review this conversation or send a personal follow-up anytime in your Ad
 
     const suggestedDraft = evalResult?.replyBody || '';
 
-    await prisma.contactInquiry.update({
-      where: { id: inquiry.id },
-      data: {
-        aiHandled: false,
-        aiNote: holdReason,
-        aiDraftReply: suggestedDraft,
-      },
-    });
-
     // Customer receipt confirmation
     const receiptBody = `Dear ${inquiry.name},
 
 Thank you for contacting ${divisionInbox.label} (MiztahRanking Enterprises Limited).
 
-We have received your enquiry and assigned it tracking reference ${refCode}. Our team has been notified and will send a personal response to this email address shortly.
+We have received your enquiry and assigned it reference ${refCode}. Our team has been notified and will reply directly to this email address shortly.
 
 YOUR REFERENCE NUMBER: ${refCode}
 SUBJECT: ${inquiry.subject}
 
-You can also check the live status of your enquiry anytime on our Contact page using your reference number and email address.
+Please keep this reference number for follow-up, or reach our desk directly by phone at ${compact.phone}.
 
 Warm regards,
 ${divisionInbox.label}
@@ -386,7 +387,7 @@ Phone: ${compact.phone}
 Email: ${divisionInbox.email}
 ${compact.address}`;
 
-    await sendTransactionalEmail({
+    const receiptMail = await sendTransactionalEmail({
       to: inquiry.email,
       replyTo: divisionInbox.email,
       subject: `Enquiry Received [${refCode}] — ${divisionInbox.label}`,
@@ -399,7 +400,7 @@ ${compact.address}`;
       }),
     });
 
-    // Phone Alert to Division Gmail Inbox
+    // Phone Alert to Division Gmail Inbox (+ Parent HQ Copy)
     const founderAlertBody = `Hello Founder,
 
 You have a NEW customer inquiry waiting for your reply on ${divisionInbox.label}.
@@ -425,8 +426,9 @@ HOW TO REPLY:
 1. Open your Admin Portal (/admin -> Inquiries) to edit & send an official tracked reply, OR
 2. Hit Reply directly on this email to email ${inquiry.email}.`;
 
-    await sendTransactionalEmail({
+    const alertMail = await sendTransactionalEmail({
       to: divisionInbox.email,
+      cc: DIVISION_INBOX_MAP.corporate.email,
       replyTo: inquiry.email,
       subject: `[Action Needed · ${refCode}] New ${divisionInbox.label} Enquiry: ${inquiry.subject}`,
       text: founderAlertBody,
@@ -436,6 +438,22 @@ HOW TO REPLY:
         body: founderAlertBody,
         footerNote: 'MiztahRanking Enterprise Alert Desk · Reply directly to email the customer or send from /admin.',
       }),
+    });
+
+    const alertStatusText = alertMail.sent
+      ? `Phone Alert: SENT (${alertMail.provider} -> ${divisionInbox.email}${divisionInbox.email !== DIVISION_INBOX_MAP.corporate.email ? ` + CC ${DIVISION_INBOX_MAP.corporate.email}` : ''})`
+      : `Phone Alert: NOT SENT (${alertMail.error || 'No email transport'})`;
+    const receiptStatusText = receiptMail.sent
+      ? `Customer Receipt: SENT (${receiptMail.provider})`
+      : `Customer Receipt: NOT SENT`;
+
+    await prisma.contactInquiry.update({
+      where: { id: inquiry.id },
+      data: {
+        aiHandled: false,
+        aiNote: `${holdReason} · ${alertStatusText} · ${receiptStatusText}`,
+        aiDraftReply: suggestedDraft,
+      },
     });
   } catch (err) {
     console.error('processInquiryAutomation failed:', err);

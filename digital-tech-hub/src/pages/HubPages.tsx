@@ -13,16 +13,11 @@ import {
   MapPin,
   Phone,
   Printer,
-  Search,
   Send,
 } from 'lucide-react';
 import { GlowCard, Reveal, StaggerGrid } from '../components/MotionTech';
 import { PageHero } from '../components/Layout';
-import {
-  PARENT_SITE_URL,
-  hubApi,
-  type InquiryStatusLookup,
-} from '../lib/api';
+import { PARENT_SITE_URL, hubApi } from '../lib/api';
 import type {
   DivisionInfo,
   HubPath,
@@ -450,16 +445,7 @@ export function ContactPage({
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
-  const [submittedRef, setSubmittedRef] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-
-  const [lookupRef, setLookupRef] = useState('');
-  const [lookupEmail, setLookupEmail] = useState('');
-  const [lookupLoading, setLookupLoading] = useState(false);
-  const [lookupError, setLookupError] = useState('');
-  const [lookupResult, setLookupResult] = useState<InquiryStatusLookup | null>(
-    null,
-  );
 
   useEffect(() => {
     if (prefillSubject) setSubject(prefillSubject);
@@ -469,11 +455,9 @@ export function ContactPage({
     e.preventDefault();
     setSubmitting(true);
     setSuccessMsg('');
-    setSubmittedRef('');
     setErrorMsg('');
 
     try {
-      const submittedEmail = email;
       const res = await hubApi.submitContact({
         name,
         email,
@@ -482,12 +466,9 @@ export function ContactPage({
         subject,
         message,
       });
-      setSuccessMsg(res.message);
-      setSubmittedRef(res.referenceCode || '');
-      if (res.referenceCode) {
-        setLookupRef(res.referenceCode);
-        setLookupEmail(submittedEmail);
-      }
+      setSuccessMsg(
+        `${res.message} Confirmation and responses will be sent directly to your email address.`,
+      );
       setName('');
       setEmail('');
       setPhone('');
@@ -502,26 +483,6 @@ export function ContactPage({
       );
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleStatusCheck = async (e: FormEvent) => {
-    e.preventDefault();
-    setLookupLoading(true);
-    setLookupError('');
-    setLookupResult(null);
-    try {
-      const res = await hubApi.checkContactStatus({
-        referenceCode: lookupRef,
-        email: lookupEmail,
-      });
-      setLookupResult(res);
-    } catch (err) {
-      setLookupError(
-        err instanceof Error ? err.message : 'Unable to check enquiry status.',
-      );
-    } finally {
-      setLookupLoading(false);
     }
   };
 
@@ -634,16 +595,7 @@ export function ContactPage({
 
               {successMsg && (
                 <div className="form-alert success full-span">
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <CheckCircle2 size={17} /> {successMsg}
-                    </div>
-                    {submittedRef && (
-                      <div className="status-ref-box">
-                        Tracking Reference: <code>{submittedRef}</code> — save this code to check updates below.
-                      </div>
-                    )}
-                  </div>
+                  <CheckCircle2 size={17} /> {successMsg}
                 </div>
               )}
               {errorMsg && (
@@ -659,71 +611,6 @@ export function ContactPage({
                 <Send size={15} />
               </button>
             </form>
-          </Reveal>
-        </div>
-
-        <div className="container">
-          <Reveal className="status-lookup-card">
-            <h3>Check Enquiry Status &amp; Replies</h3>
-            <p className="muted-copy" style={{ margin: 0 }}>
-              Track your Digital Tech Hub enquiry using your tracking reference code and email address.
-            </p>
-            <form className="status-lookup-form" onSubmit={handleStatusCheck}>
-              <label>
-                Reference Code *
-                <input
-                  required
-                  value={lookupRef}
-                  onChange={(e) => setLookupRef(e.target.value.toUpperCase())}
-                  placeholder="e.g. MR-8F4K2P"
-                />
-              </label>
-              <label>
-                Email Address *
-                <input
-                  type="email"
-                  required
-                  value={lookupEmail}
-                  onChange={(e) => setLookupEmail(e.target.value)}
-                  placeholder="you@example.com"
-                />
-              </label>
-              <button className="btn-aurora" type="submit" disabled={lookupLoading}>
-                <Search size={15} /> {lookupLoading ? 'Checking...' : 'Check Status'}
-              </button>
-            </form>
-            {lookupError && (
-              <div className="form-alert error" style={{ marginTop: 14 }}>
-                {lookupError}
-              </div>
-            )}
-            {lookupResult && (
-              <div className="status-result-box">
-                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-                  <b>
-                    {lookupResult.referenceCode} · {lookupResult.subject}
-                  </b>
-                  <span className="badge-aurora">STATUS: {lookupResult.status}</span>
-                </div>
-                <small style={{ display: 'block', marginTop: 4, opacity: 0.75 }}>
-                  Submitted {new Date(lookupResult.createdAt).toLocaleString()}
-                </small>
-                {lookupResult.replies.length === 0 ? (
-                  <p style={{ marginTop: 10, marginBottom: 0, fontSize: 13 }}>
-                    Your project brief is in our queue and our team has been alerted. Official replies will appear here and in your email inbox.
-                  </p>
-                ) : (
-                  lookupResult.replies.map((r) => (
-                    <div className="status-reply-item" key={r.id}>
-                      <small>
-                        <b>{r.senderName}</b> · {new Date(r.createdAt).toLocaleString()}
-                      </small>
-                      <p>{r.body}</p>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
           </Reveal>
         </div>
       </section>

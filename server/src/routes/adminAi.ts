@@ -13,7 +13,12 @@ import {
   streamJarvisSpeech,
   synthesizeJarvisSpeech,
 } from '../services/aiEngine.js';
-import { getEmailEngineStatus } from '../services/mailer.js';
+import {
+  getEmailEngineStatus,
+  sendTransactionalEmail,
+  textToBrandedHtml,
+  DIVISION_INBOX_MAP,
+} from '../services/mailer.js';
 
 export const adminAiRouter = Router();
 adminAiRouter.use(express.json({ limit: '8mb' }));
@@ -368,6 +373,42 @@ adminAiRouter.post('/tts-stream', async (req: AuthenticatedRequest, res, next) =
       res.write(`${JSON.stringify({ fallback: true })}\n`);
     }
     return res.end();
+  } catch (err) {
+    return next(err);
+  }
+});
+
+adminAiRouter.post('/test-email', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const data = parseBody(
+      z.object({
+        to: z.string().trim().email().optional(),
+      }),
+      req.body || {},
+      res,
+    );
+    if (!data) return;
+
+    const targetEmail = data.to || DIVISION_INBOX_MAP.corporate.email;
+    const status = getEmailEngineStatus();
+    const result = await sendTransactionalEmail({
+      to: targetEmail,
+      replyTo: targetEmail,
+      subject: 'MiztahRanking Live Email Alert Verification',
+      text: `Hello Founder,\n\nThis is a live test alert from your MiztahRanking Admin Portal confirming that email notifications and customer replies are working via ${status.provider}.\n\nSent at: ${new Date().toISOString()}`,
+      html: textToBrandedHtml({
+        title: 'Live Email Alert Verified',
+        subtitle: `Transport: ${status.provider.toUpperCase()}`,
+        body: `Hello Founder,\n\nThis live test confirms that MiztahRanking phone alerts and customer enquiry replies are working through ${status.provider}.\n\nRecipient: ${targetEmail}\nSender: ${status.senderEmail}`,
+        footerNote: 'MiztahRanking Enterprises Limited · Notification Test',
+      }),
+    });
+
+    return res.json({
+      recipient: targetEmail,
+      senderEmail: status.senderEmail,
+      ...result,
+    });
   } catch (err) {
     return next(err);
   }

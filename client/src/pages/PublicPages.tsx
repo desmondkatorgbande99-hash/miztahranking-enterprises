@@ -12,7 +12,6 @@ import {
   Mail,
   MapPin,
   Phone,
-  Search,
   Send,
   X,
 } from 'lucide-react';
@@ -27,7 +26,6 @@ import {
 import { publicApi } from '../lib/api';
 import type {
   BusinessDivision,
-  InquiryStatusLookup,
   NewsPost,
   OpportunityItem,
   PagePath,
@@ -651,17 +649,7 @@ export function ContactPage({
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
-  const [submittedRef, setSubmittedRef] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-
-  // Reference tracker
-  const [lookupRef, setLookupRef] = useState('');
-  const [lookupEmail, setLookupEmail] = useState('');
-  const [lookupLoading, setLookupLoading] = useState(false);
-  const [lookupError, setLookupError] = useState('');
-  const [lookupResult, setLookupResult] = useState<InquiryStatusLookup | null>(
-    null,
-  );
 
   useEffect(() => {
     if (prefillSubject) {
@@ -673,11 +661,9 @@ export function ContactPage({
     e.preventDefault();
     setSubmitting(true);
     setSuccessMsg('');
-    setSubmittedRef('');
     setErrorMsg('');
 
     try {
-      const submittedEmail = email;
       const res = await publicApi.submitContact({
         name,
         email,
@@ -686,12 +672,9 @@ export function ContactPage({
         subject,
         message,
       });
-      setSuccessMsg(res.message);
-      setSubmittedRef(res.referenceCode || '');
-      if (res.referenceCode) {
-        setLookupRef(res.referenceCode);
-        setLookupEmail(submittedEmail);
-      }
+      setSuccessMsg(
+        `${res.message} Confirmation and responses will be sent directly to your email address.`,
+      );
       setName('');
       setEmail('');
       setPhone('');
@@ -706,26 +689,6 @@ export function ContactPage({
       );
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleStatusCheck = async (e: FormEvent) => {
-    e.preventDefault();
-    setLookupLoading(true);
-    setLookupError('');
-    setLookupResult(null);
-    try {
-      const res = await publicApi.checkContactStatus({
-        referenceCode: lookupRef,
-        email: lookupEmail,
-      });
-      setLookupResult(res);
-    } catch (err) {
-      setLookupError(
-        err instanceof Error ? err.message : 'Unable to locate enquiry status.',
-      );
-    } finally {
-      setLookupLoading(false);
     }
   };
 
@@ -841,16 +804,7 @@ export function ContactPage({
 
             {successMsg && (
               <div className="form-alert success full-span">
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <CheckCircle2 size={17} /> {successMsg}
-                  </div>
-                  {submittedRef && (
-                    <div className="status-ref-box">
-                      Tracking Reference: <code>{submittedRef}</code> — save this code to check replies anytime below.
-                    </div>
-                  )}
-                </div>
+                <CheckCircle2 size={17} /> {successMsg}
               </div>
             )}
             {errorMsg && (
@@ -864,74 +818,6 @@ export function ContactPage({
           </form>
         </Reveal>
       </div>
-
-      <Reveal className="status-lookup-card">
-        <h3>Check Enquiry Status &amp; Replies</h3>
-        <p className="muted-copy" style={{ margin: 0 }}>
-          Already sent an enquiry? Enter your tracking reference code and email address to view live status and official responses.
-        </p>
-        <form className="status-lookup-form" onSubmit={handleStatusCheck}>
-          <label>
-            Reference Code *
-            <input
-              required
-              value={lookupRef}
-              onChange={(e) => setLookupRef(e.target.value.toUpperCase())}
-              placeholder="e.g. MR-8F4K2P"
-            />
-          </label>
-          <label>
-            Email Address *
-            <input
-              type="email"
-              required
-              value={lookupEmail}
-              onChange={(e) => setLookupEmail(e.target.value)}
-              placeholder="you@example.com"
-            />
-          </label>
-          <button className="btn-gold" type="submit" disabled={lookupLoading}>
-            <Search size={15} /> {lookupLoading ? 'Checking...' : 'Check Status'}
-          </button>
-        </form>
-
-        {lookupError && (
-          <div className="form-alert error" style={{ marginTop: 14 }}>
-            {lookupError}
-          </div>
-        )}
-
-        {lookupResult && (
-          <div className="status-result-box">
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-              <b>
-                {lookupResult.referenceCode} · {lookupResult.subject}
-              </b>
-              <span className="status-badge badge-gold">
-                STATUS: {lookupResult.status}
-              </span>
-            </div>
-            <small className="muted-copy">
-              {lookupResult.division?.name || 'MiztahRanking Corporate'} · Submitted{' '}
-              {new Date(lookupResult.createdAt).toLocaleString()}
-            </small>
-            {lookupResult.replies.length === 0 ? (
-              <p className="muted-copy" style={{ marginTop: 10, marginBottom: 0 }}>
-                Your enquiry has been logged and our team has been alerted. Official replies will appear here and in your email inbox.
-              </p>
-            ) : (
-              lookupResult.replies.map((r) => (
-                <div className="status-reply-item" key={r.id}>
-                  <small>
-                    <b>{r.senderName}</b> · {new Date(r.createdAt).toLocaleString()}
-                  </small>
-                  <p>{r.body}</p>
-                </div>
-              ))
-            )}
-          </div>
-        )}
-      </Reveal>
     </InnerPage>
   );
 }
