@@ -1282,8 +1282,38 @@ button {
   padding: 18px 0;
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   color: #9e917d;
   font-size: 11px;
+}
+
+.footer-bottom-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.back-to-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(216, 166, 72, 0.4);
+  background: rgba(216, 166, 72, 0.1);
+  color: var(--imperial-gold-light);
+  padding: 7px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 4px;
+  transition: background-color 0.2s, transform 0.2s;
+}
+
+.back-to-top-btn:hover {
+  background: var(--imperial-gold);
+  color: var(--obsidian);
+  transform: translateY(-1px);
 }
 
 /* Responsive */

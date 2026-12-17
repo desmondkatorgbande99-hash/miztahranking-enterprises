@@ -32,14 +32,7 @@ export function DivisionIcon({
 }
 
 const STATUS_LABELS: Record<string, string> = {
-  ACTIVE: 'Active Division',
-  PLANNED: 'In Development',
-  AVAILABLE: 'Operational',
-  ONGOING: 'Ongoing',
-  COMPLETED: 'Completed',
-  OPEN: 'Open',
-  UPCOMING: 'Accepting Enquiries',
-  CLOSED: 'Closed',
+  ACTIVE: 'Active',
   NEW: 'New',
   IN_PROGRESS: 'In Progress',
   RESOLVED: 'Resolved',
@@ -47,21 +40,15 @@ const STATUS_LABELS: Record<string, string> = {
 
 export function StatusBadge({ status }: { status: string }) {
   const tone =
-    status === 'ACTIVE' ||
-    status === 'AVAILABLE' ||
-    status === 'COMPLETED' ||
-    status === 'OPEN' ||
-    status === 'RESOLVED'
+    status === 'ACTIVE' || status === 'RESOLVED'
       ? 'badge-success'
-      : status === 'ONGOING' || status === 'IN_PROGRESS'
+      : status === 'IN_PROGRESS'
         ? 'badge-info'
-        : status === 'CLOSED'
-          ? 'badge-muted'
-          : 'badge-gold';
+        : 'badge-gold';
 
   return (
     <span className={`status-badge ${tone}`}>
-      {STATUS_LABELS[status] || status}
+      {STATUS_LABELS[status] || 'Active'}
     </span>
   );
 }

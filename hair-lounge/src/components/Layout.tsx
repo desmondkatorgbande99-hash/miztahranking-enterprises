@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
+  ArrowUp,
   ArrowUpRight,
   Building2,
   Crown,
@@ -179,7 +180,19 @@ export function Layout({
               © {new Date().getFullYear()} MiztahRanking Hair &amp; Beauty
               Lounge · A Division of MiztahRanking Enterprises Limited.
             </span>
-            <span>Where Style Meets Confidence.</span>
+            <div className="footer-bottom-right">
+              <span>Where Style Meets Confidence.</span>
+              <button
+                type="button"
+                className="back-to-top-btn"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                aria-label="Back to top"
+                title="Back to top"
+              >
+                <span>Back to top</span>
+                <ArrowUp size={14} />
+              </button>
+            </div>
           </div>
         </div>
       </footer>

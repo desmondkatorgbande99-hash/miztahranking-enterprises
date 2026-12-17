@@ -162,7 +162,7 @@ async function seedBusinessesAndServices() {
         description:
           'A signature hair, grooming and beauty lounge focused on precision men’s grooming, bespoke women’s styling, protective braiding, scalp wellness and attentive hospitality — Where Style Meets Confidence.',
         websiteUrl: 'http://localhost:5175',
-        status: 'IN_DEVELOPMENT',
+        status: 'ACTIVE',
         iconKey: 'scissors',
         sortOrder: 2,
       },
@@ -178,7 +178,7 @@ async function seedBusinessesAndServices() {
         description:
           'An integrated agricultural business ecosystem spanning poultry & livestock, agro-chemicals & fertilizers, farm machinery & tools, agricultural produce, commercial farming, agro-processing & distribution, and advisory services — Where Agriculture Meets Opportunity.',
         websiteUrl: 'http://localhost:5176',
-        status: 'IN_DEVELOPMENT',
+        status: 'ACTIVE',
         iconKey: 'sprout',
         sortOrder: 3,
       },
@@ -262,7 +262,7 @@ async function seedBusinessesAndServices() {
           category: 'Women’s Studio',
           description:
             'Bespoke braiding, silk press, wigs and weaves installation, bridal styling and protective hair artistry tailored to your confidence.',
-          status: 'IN_DEVELOPMENT',
+          status: 'ACTIVE',
           sortOrder: 4,
           divisionId: lounge?.id ?? null,
         },
@@ -271,7 +271,7 @@ async function seedBusinessesAndServices() {
           category: 'Men’s Grooming',
           description:
             'Sharp fades, executive haircuts, beard sculpting, hot-towel grooming rituals and refined personal care.',
-          status: 'IN_DEVELOPMENT',
+          status: 'ACTIVE',
           sortOrder: 5,
           divisionId: lounge?.id ?? null,
         },
@@ -280,7 +280,7 @@ async function seedBusinessesAndServices() {
           category: 'Hair & Skin Care',
           description:
             'Restorative hair conditioning, scalp detox therapies, eyebrow grooming and holistic lounge hospitality.',
-          status: 'IN_DEVELOPMENT',
+          status: 'ACTIVE',
           sortOrder: 6,
           divisionId: lounge?.id ?? null,
         },
@@ -289,7 +289,7 @@ async function seedBusinessesAndServices() {
           category: 'Poultry & Livestock',
           description:
             'Broiler and layer production, day-old chicks, eggs, cattle, goats, sheep, pigs, animal feeds and livestock equipment.',
-          status: 'IN_DEVELOPMENT',
+          status: 'ACTIVE',
           sortOrder: 7,
           divisionId: agro?.id ?? null,
         },
@@ -298,7 +298,7 @@ async function seedBusinessesAndServices() {
           category: 'Agro-Chemicals & Fertilizers',
           description:
             'Organic and inorganic fertilizers, herbicides, pesticides, fungicides, soil conditioners and certified seeds (subject to regulatory registration and compliance).',
-          status: 'IN_DEVELOPMENT',
+          status: 'ACTIVE',
           sortOrder: 8,
           divisionId: agro?.id ?? null,
         },
@@ -307,7 +307,7 @@ async function seedBusinessesAndServices() {
           category: 'Machinery & Tools',
           description:
             'Tractors and attachments, ploughs, harrows, irrigation systems and pumps, sprayers, harvesting equipment and farm PPE.',
-          status: 'IN_DEVELOPMENT',
+          status: 'ACTIVE',
           sortOrder: 9,
           divisionId: agro?.id ?? null,
         },
@@ -316,7 +316,7 @@ async function seedBusinessesAndServices() {
           category: 'Agricultural Produce',
           description:
             'Grains, rice, maize, cassava, yam and tubers, fruits, vegetables, poultry/livestock products, oil seeds and processed foods.',
-          status: 'IN_DEVELOPMENT',
+          status: 'ACTIVE',
           sortOrder: 10,
           divisionId: agro?.id ?? null,
         },
@@ -325,7 +325,7 @@ async function seedBusinessesAndServices() {
           category: 'Crop Production',
           description:
             'Open-field cultivation, greenhouse farming, commercial and organic crop operations, farm establishment and contract farming.',
-          status: 'IN_DEVELOPMENT',
+          status: 'ACTIVE',
           sortOrder: 11,
           divisionId: agro?.id ?? null,
         },
@@ -334,7 +334,7 @@ async function seedBusinessesAndServices() {
           category: 'Processing & Logistics',
           description:
             'Food processing and packaging, grain milling, climate-safe storage, wholesale supply and farm-to-market distribution.',
-          status: 'IN_DEVELOPMENT',
+          status: 'ACTIVE',
           sortOrder: 12,
           divisionId: agro?.id ?? null,
         },
@@ -343,7 +343,7 @@ async function seedBusinessesAndServices() {
           category: 'Agricultural Services',
           description:
             'Farm consultancy, farmer training, mechanization services, soil testing, crop advisory and agricultural sourcing/procurement.',
-          status: 'IN_DEVELOPMENT',
+          status: 'ACTIVE',
           sortOrder: 13,
           divisionId: agro?.id ?? null,
         },
@@ -369,7 +369,7 @@ async function seedBusinessesAndServices() {
               category: 'Women’s Studio',
               description:
                 'Bespoke braiding, silk press, wigs and weaves installation, bridal styling and protective hair artistry tailored to your confidence.',
-              status: 'IN_DEVELOPMENT',
+              status: 'ACTIVE',
               sortOrder: 4,
               divisionId: lounge.id,
             },
@@ -378,7 +378,7 @@ async function seedBusinessesAndServices() {
               category: 'Men’s Grooming',
               description:
                 'Sharp fades, executive haircuts, beard sculpting, hot-towel grooming rituals and refined personal care.',
-              status: 'IN_DEVELOPMENT',
+              status: 'ACTIVE',
               sortOrder: 5,
               divisionId: lounge.id,
             },
@@ -387,7 +387,7 @@ async function seedBusinessesAndServices() {
               category: 'Hair & Skin Care',
               description:
                 'Restorative hair conditioning, scalp detox therapies, eyebrow grooming and holistic lounge hospitality.',
-              status: 'IN_DEVELOPMENT',
+              status: 'ACTIVE',
               sortOrder: 6,
               divisionId: lounge.id,
             },
@@ -413,7 +413,7 @@ async function seedBusinessesAndServices() {
               category: 'Poultry & Livestock',
               description:
                 'Broiler and layer production, day-old chicks, eggs, cattle, goats, sheep, pigs, animal feeds and livestock equipment.',
-              status: 'IN_DEVELOPMENT',
+              status: 'ACTIVE',
               sortOrder: 7,
               divisionId: agro.id,
             },
@@ -422,7 +422,7 @@ async function seedBusinessesAndServices() {
               category: 'Agro-Chemicals & Fertilizers',
               description:
                 'Organic and inorganic fertilizers, herbicides, pesticides, fungicides, soil conditioners and certified seeds (subject to regulatory registration and compliance).',
-              status: 'IN_DEVELOPMENT',
+              status: 'ACTIVE',
               sortOrder: 8,
               divisionId: agro.id,
             },
@@ -431,7 +431,7 @@ async function seedBusinessesAndServices() {
               category: 'Machinery & Tools',
               description:
                 'Tractors and attachments, ploughs, harrows, irrigation systems and pumps, sprayers, harvesting equipment and farm PPE.',
-              status: 'IN_DEVELOPMENT',
+              status: 'ACTIVE',
               sortOrder: 9,
               divisionId: agro.id,
             },
@@ -440,7 +440,7 @@ async function seedBusinessesAndServices() {
               category: 'Agricultural Produce',
               description:
                 'Grains, rice, maize, cassava, yam and tubers, fruits, vegetables, poultry/livestock products, oil seeds and processed foods.',
-              status: 'IN_DEVELOPMENT',
+              status: 'ACTIVE',
               sortOrder: 10,
               divisionId: agro.id,
             },
@@ -449,7 +449,7 @@ async function seedBusinessesAndServices() {
               category: 'Crop Production',
               description:
                 'Open-field cultivation, greenhouse farming, commercial and organic crop operations, farm establishment and contract farming.',
-              status: 'IN_DEVELOPMENT',
+              status: 'ACTIVE',
               sortOrder: 11,
               divisionId: agro.id,
             },
@@ -458,7 +458,7 @@ async function seedBusinessesAndServices() {
               category: 'Processing & Logistics',
               description:
                 'Food processing and packaging, grain milling, climate-safe storage, wholesale supply and farm-to-market distribution.',
-              status: 'IN_DEVELOPMENT',
+              status: 'ACTIVE',
               sortOrder: 12,
               divisionId: agro.id,
             },
@@ -467,7 +467,7 @@ async function seedBusinessesAndServices() {
               category: 'Agricultural Services',
               description:
                 'Farm consultancy, farmer training, mechanization services, soil testing, crop advisory and agricultural sourcing/procurement.',
-              status: 'IN_DEVELOPMENT',
+              status: 'ACTIVE',
               sortOrder: 13,
               divisionId: agro.id,
             },
@@ -495,7 +495,7 @@ async function seedProjects(divisions: {
           year: '2026',
           description:
             'Design and engineering of MiztahRanking Enterprises Limited’s unified corporate web platform, complete with a custom database-backed content management dashboard.',
-          status: 'ONGOING',
+          status: 'ACTIVE',
           featured: true,
           divisionId: divisions.techHub?.id ?? null,
         },
@@ -506,7 +506,7 @@ async function seedProjects(divisions: {
           year: '2025',
           description:
             'End-to-end web presence, brand collateral design and print production rollout supporting emerging local businesses and community initiatives.',
-          status: 'COMPLETED',
+          status: 'ACTIVE',
           featured: true,
           divisionId: divisions.techHub?.id ?? null,
         },
@@ -615,7 +615,7 @@ async function seedOpportunities(divisions: {
             'Collaborate with MiztahRanking Digital Tech Hub on web platforms, institutional portals and digital transformation engagements.',
           details:
             'We welcome proposals from organizations, agencies, schools and startups seeking reliable web engineering, custom internal tools or co-delivery technology partnerships.',
-          status: 'OPEN',
+          status: 'ACTIVE',
           sortOrder: 1,
           divisionId: divisions.techHub?.id ?? null,
         },
@@ -626,7 +626,7 @@ async function seedOpportunities(divisions: {
             'Bulk corporate printing, event materials, stationery and brand production contracts for businesses and institutions.',
           details:
             'Engage our Digital Tech Hub print desk for recurring corporate print supply, branded packaging and event collateral with dependable turnaround.',
-          status: 'OPEN',
+          status: 'ACTIVE',
           sortOrder: 2,
           divisionId: divisions.techHub?.id ?? null,
         },
@@ -637,7 +637,7 @@ async function seedOpportunities(divisions: {
             'Collaborate across poultry/livestock, agricultural produce aggregation, input supply, mechanization and contract farming.',
           details:
             'We welcome structured dialogue with landowners, commercial buyers, input manufacturers, equipment suppliers and outgrower farmers in Benue State and across Nigeria.',
-          status: 'OPEN_FOR_BOOKING',
+          status: 'ACTIVE',
           sortOrder: 3,
           divisionId: divisions.agro?.id ?? null,
         },
@@ -648,7 +648,7 @@ async function seedOpportunities(divisions: {
             'Join the precision grooming, styling and beauty care team at MiztahRanking Hair & Beauty Lounge.',
           details:
             'Experienced barbers, hair stylists, braiders, lash/brow specialists and lounge hosts in Benue State are welcome to submit applications and portfolios.',
-          status: 'OPEN',
+          status: 'ACTIVE',
           sortOrder: 4,
           divisionId: divisions.lounge?.id ?? null,
         },
@@ -689,7 +689,7 @@ async function seedOpportunities(divisions: {
             'Join the precision grooming, styling and beauty care team at MiztahRanking Hair & Beauty Lounge.',
           details:
             'Experienced barbers, hair stylists, braiders, lash/brow specialists and lounge hosts in Benue State are welcome to submit applications and portfolios.',
-          status: 'OPEN',
+          status: 'ACTIVE',
           sortOrder: 4,
           divisionId: divisions.lounge.id,
         },
@@ -767,6 +767,24 @@ async function main() {
   await seedNews(divisions);
   await seedOpportunities(divisions);
   await seedAiKnowledge(divisions);
+  await Promise.all([
+    prisma.businessDivision.updateMany({
+      where: { status: { not: 'ACTIVE' } },
+      data: { status: 'ACTIVE' },
+    }),
+    prisma.service.updateMany({
+      where: { status: { not: 'ACTIVE' } },
+      data: { status: 'ACTIVE' },
+    }),
+    prisma.project.updateMany({
+      where: { status: { not: 'ACTIVE' } },
+      data: { status: 'ACTIVE' },
+    }),
+    prisma.opportunity.updateMany({
+      where: { status: { not: 'ACTIVE' } },
+      data: { status: 'ACTIVE' },
+    }),
+  ]);
 }
 
 main()

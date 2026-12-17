@@ -34,7 +34,7 @@ model BusinessDivision {
   tagline       String           @default("")
   description   String           @db.Text
   websiteUrl    String           @default("")
-  status        String           @default("PLANNED")
+  status        String           @default("ACTIVE")
   iconKey       String           @default("building")
   sortOrder     Int              @default(0)
   services      Service[]
@@ -55,7 +55,7 @@ model Service {
   title       String
   category    String            @default("General")
   description String            @db.Text
-  status      String            @default("AVAILABLE")
+  status      String            @default("ACTIVE")
   sortOrder   Int               @default(0)
   divisionId  String?
   division    BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
@@ -70,7 +70,7 @@ model Project {
   location    String            @default("Nigeria")
   year        String            @default("2026")
   description String            @db.Text
-  status      String            @default("ONGOING")
+  status      String            @default("ACTIVE")
   featured    Boolean           @default(false)
   divisionId  String?
   division    BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
@@ -98,7 +98,7 @@ model Opportunity {
   category   String            @default("Partnership")
   summary    String            @db.Text
   details    String            @db.Text
-  status     String            @default("OPEN")
+  status     String            @default("ACTIVE")
   sortOrder  Int               @default(0)
   divisionId String?
   division   BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)

@@ -575,7 +575,7 @@ function BusinessesPanel({
     tagline: '',
     description: '',
     websiteUrl: '',
-    status: 'IN_DEVELOPMENT' as BusinessDivision['status'],
+    status: 'ACTIVE' as BusinessDivision['status'],
     iconKey: 'building' as BusinessDivision['iconKey'],
     sortOrder: items.length + 1,
   };
@@ -592,7 +592,7 @@ function BusinessesPanel({
       tagline: item.tagline,
       description: item.description,
       websiteUrl: item.websiteUrl || '',
-      status: item.status,
+      status: 'ACTIVE' as BusinessDivision['status'],
       iconKey: item.iconKey,
       sortOrder: item.sortOrder,
     });
@@ -693,7 +693,6 @@ function BusinessesPanel({
               }
             >
               <option value="ACTIVE">ACTIVE</option>
-              <option value="IN_DEVELOPMENT">IN_DEVELOPMENT</option>
             </select>
           </label>
           <label>
@@ -820,7 +819,7 @@ function ServicesPanel({
       title: item.title,
       category: item.category,
       description: item.description,
-      status: item.status,
+      status: 'ACTIVE' as ServiceItem['status'],
       sortOrder: item.sortOrder,
       divisionId: item.divisionId || '',
     });
@@ -912,7 +911,6 @@ function ServicesPanel({
               }
             >
               <option value="ACTIVE">ACTIVE</option>
-              <option value="IN_DEVELOPMENT">IN_DEVELOPMENT</option>
             </select>
           </label>
           <label>
@@ -1004,7 +1002,7 @@ function ProjectsPanel({
     location: 'Benue State, Nigeria',
     year: String(new Date().getFullYear()),
     description: '',
-    status: 'ONGOING' as ProjectItem['status'],
+    status: 'ACTIVE' as ProjectItem['status'],
     featured: true,
     divisionId: defaultDivisionId || '',
   };
@@ -1020,7 +1018,7 @@ function ProjectsPanel({
       location: item.location,
       year: item.year,
       description: item.description,
-      status: item.status,
+      status: 'ACTIVE' as ProjectItem['status'],
       featured: item.featured,
       divisionId: item.divisionId || '',
     });
@@ -1129,9 +1127,7 @@ function ProjectsPanel({
                 })
               }
             >
-              <option value="ONGOING">ONGOING</option>
-              <option value="COMPLETED">COMPLETED</option>
-              <option value="IN_DEVELOPMENT">IN_DEVELOPMENT</option>
+              <option value="ACTIVE">ACTIVE</option>
             </select>
           </label>
         </div>
@@ -1371,7 +1367,7 @@ function NewsPanel({
               <div>
                 <div className="row-head">
                   <b>{item.title}</b>
-                  <StatusBadge status={item.published ? 'ACTIVE' : 'IN_DEVELOPMENT'} />
+                  <StatusBadge status={item.published ? 'ACTIVE' : 'NEW'} />
                 </div>
                 <small>
                   {item.division?.name || 'Corporate'} · {item.category} ·{' '}
@@ -1420,7 +1416,7 @@ function OpportunitiesPanel({
     category: 'Strategic Partnership',
     summary: '',
     details: '',
-    status: 'OPEN' as OpportunityItem['status'],
+    status: 'ACTIVE' as OpportunityItem['status'],
     sortOrder: items.length + 1,
     divisionId: defaultDivisionId || '',
   };
@@ -1435,7 +1431,7 @@ function OpportunitiesPanel({
       category: item.category,
       summary: item.summary,
       details: item.details,
-      status: item.status,
+      status: 'ACTIVE' as OpportunityItem['status'],
       sortOrder: item.sortOrder,
       divisionId: item.divisionId || '',
     });
@@ -1526,9 +1522,7 @@ function OpportunitiesPanel({
                 })
               }
             >
-              <option value="OPEN">OPEN</option>
-              <option value="OPEN_FOR_BOOKING">OPEN_FOR_BOOKING</option>
-              <option value="CLOSED">CLOSED</option>
+              <option value="ACTIVE">ACTIVE</option>
             </select>
           </label>
         </div>
@@ -1959,9 +1953,7 @@ function UsersPanel({
               <div>
                 <div className="row-head">
                   <b>{u.name}</b>
-                  <StatusBadge
-                    status={u.role === 'SUPER_ADMIN' ? 'ACTIVE' : 'ONGOING'}
-                  />
+                  <StatusBadge status="ACTIVE" />
                 </div>
                 <small>
                   {u.email} · {u.role}

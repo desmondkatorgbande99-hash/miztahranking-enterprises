@@ -6,6 +6,7 @@ import { adminRouter } from './routes/admin.js';
 import { aiRouter } from './routes/ai.js';
 import { adminAiRouter } from './routes/adminAi.js';
 import { getJwtSecret } from './middleware/auth.js';
+import { prisma } from './lib/prisma.js';
 
 getJwtSecret();
 
@@ -54,4 +55,22 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 
 app.listen(PORT, () => {
   console.log(`MiztahRanking API running on http://localhost:${PORT}`);
+  void Promise.all([
+    prisma.businessDivision.updateMany({
+      where: { status: { not: 'ACTIVE' } },
+      data: { status: 'ACTIVE' },
+    }),
+    prisma.service.updateMany({
+      where: { status: { not: 'ACTIVE' } },
+      data: { status: 'ACTIVE' },
+    }),
+    prisma.project.updateMany({
+      where: { status: { not: 'ACTIVE' } },
+      data: { status: 'ACTIVE' },
+    }),
+    prisma.opportunity.updateMany({
+      where: { status: { not: 'ACTIVE' } },
+      data: { status: 'ACTIVE' },
+    }),
+  ]).catch((err) => console.error('Status normalization warning:', err));
 });

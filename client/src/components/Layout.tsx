@@ -2,9 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
+  ArrowUp,
   Building2,
   Globe2,
-  Lock,
   Menu,
   X,
 } from 'lucide-react';
@@ -146,12 +146,6 @@ export function Layout({
                 Opportunities
               </button>
               <button onClick={() => handleNav('/contact')}>Contact Us</button>
-              <button
-                className="footer-admin-link"
-                onClick={() => handleNav('/admin')}
-              >
-                <Lock size={11} /> Admin Dashboard
-              </button>
             </div>
 
             <div className="footer-connect">
@@ -180,7 +174,19 @@ export function Layout({
               © {new Date().getFullYear()} MiztahRanking Enterprises Limited.
               All rights reserved.
             </span>
-            <span>Weaving opportunity into enterprise.</span>
+            <div className="footer-bottom-right">
+              <span>Weaving opportunity into enterprise.</span>
+              <button
+                type="button"
+                className="back-to-top-btn"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                aria-label="Back to top"
+                title="Back to top"
+              >
+                <span>Back to top</span>
+                <ArrowUp size={15} />
+              </button>
+            </div>
           </div>
         </div>
       </footer>

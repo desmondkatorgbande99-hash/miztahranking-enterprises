@@ -277,7 +277,11 @@ const divisionSchema = z.object({
     )
     .optional()
     .default(''),
-  status: z.enum(['ACTIVE', 'PLANNED']).default('PLANNED'),
+  status: z
+    .enum(['ACTIVE', 'AVAILABLE', 'PLANNED', 'IN_DEVELOPMENT'])
+    .optional()
+    .default('ACTIVE')
+    .transform(() => 'ACTIVE' as const),
   iconKey: z
     .enum(['code', 'scissors', 'sprout', 'building', 'briefcase', 'globe'])
     .default('building'),
@@ -354,7 +358,11 @@ const serviceSchema = z.object({
   title: z.string().trim().min(2).max(140),
   category: z.string().trim().min(2).max(100),
   description: z.string().trim().min(10).max(2000),
-  status: z.enum(['AVAILABLE', 'PLANNED']).default('AVAILABLE'),
+  status: z
+    .enum(['ACTIVE', 'AVAILABLE', 'PLANNED', 'IN_DEVELOPMENT'])
+    .optional()
+    .default('ACTIVE')
+    .transform(() => 'ACTIVE' as const),
   sortOrder: z.coerce.number().int().min(0).max(999).default(0),
   divisionId: z.string().trim().optional().nullable(),
 });
@@ -442,7 +450,11 @@ const projectSchema = z.object({
   location: z.string().trim().min(2).max(100).default('Nigeria'),
   year: z.string().trim().min(2).max(20).default('2026'),
   description: z.string().trim().min(10).max(3000),
-  status: z.enum(['COMPLETED', 'ONGOING', 'PLANNED']).default('ONGOING'),
+  status: z
+    .enum(['ACTIVE', 'COMPLETED', 'ONGOING', 'PLANNED', 'IN_DEVELOPMENT'])
+    .optional()
+    .default('ACTIVE')
+    .transform(() => 'ACTIVE' as const),
   featured: z.boolean().default(false),
   divisionId: z.string().trim().optional().nullable(),
 });
@@ -617,7 +629,11 @@ const opportunitySchema = z.object({
   category: z.string().trim().min(2).max(100).default('Partnership'),
   summary: z.string().trim().min(10).max(800),
   details: z.string().trim().min(10).max(4000),
-  status: z.enum(['OPEN', 'UPCOMING', 'CLOSED']).default('OPEN'),
+  status: z
+    .enum(['ACTIVE', 'OPEN', 'OPEN_FOR_BOOKING', 'UPCOMING', 'CLOSED'])
+    .optional()
+    .default('ACTIVE')
+    .transform(() => 'ACTIVE' as const),
   sortOrder: z.coerce.number().int().min(0).max(999).default(0),
   divisionId: z.string().trim().optional().nullable(),
 });

@@ -34,7 +34,7 @@ export interface ServiceItem {
   title: string;
   category: string;
   description: string;
-  status: 'ACTIVE' | 'IN_DEVELOPMENT';
+  status: 'ACTIVE';
   sortOrder: number;
   divisionId: string | null;
   division?: DivisionRef | null;
@@ -48,7 +48,7 @@ export interface BusinessDivision {
   tagline: string;
   description: string;
   websiteUrl: string;
-  status: 'ACTIVE' | 'IN_DEVELOPMENT';
+  status: 'ACTIVE';
   iconKey: 'code' | 'scissors' | 'sprout' | 'building' | 'briefcase' | 'globe';
   sortOrder: number;
   services?: ServiceItem[];
@@ -61,7 +61,7 @@ export interface ProjectItem {
   location: string;
   year: string;
   description: string;
-  status: 'COMPLETED' | 'ONGOING' | 'IN_DEVELOPMENT';
+  status: 'ACTIVE';
   featured: boolean;
   divisionId: string | null;
   division?: DivisionRef | null;
@@ -88,7 +88,7 @@ export interface OpportunityItem {
   category: string;
   summary: string;
   details: string;
-  status: 'OPEN' | 'OPEN_FOR_BOOKING' | 'CLOSED';
+  status: 'ACTIVE';
   sortOrder: number;
   divisionId: string | null;
   division?: DivisionRef | null;
