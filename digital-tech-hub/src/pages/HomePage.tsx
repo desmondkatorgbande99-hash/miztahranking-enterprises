@@ -111,6 +111,18 @@ const WORKFLOW = [
 
 function getServiceImage(title: string, category: string): string {
   const txt = `${title} ${category}`.toLowerCase();
+  if (txt.includes('smartphone') || (txt.includes('phone') && !txt.includes('accessor'))) {
+    return '/images/catalog/phone-apple.jpg';
+  }
+  if (txt.includes('laptop') || txt.includes('computing') || txt.includes('workstation')) {
+    return '/images/catalog/laptop-apple.jpg';
+  }
+  if (txt.includes('accessor') || txt.includes('audio') || txt.includes('earbud')) {
+    return '/images/catalog/acc-audio-buds.jpg';
+  }
+  if (txt.includes('appliance') || txt.includes('tv') || txt.includes('electronic')) {
+    return '/images/catalog/elec-smart-tv.jpg';
+  }
   if (txt.includes('print') || txt.includes('brand') || txt.includes('press')) {
     return '/images/svc-print.jpg';
   }

@@ -9,11 +9,15 @@ import {
   ExternalLink,
   FolderGit2,
   Handshake,
+  Laptop,
   Mail,
   MapPin,
+  MonitorSmartphone,
   Phone,
   Printer,
   Send,
+  Smartphone,
+  Tv,
 } from 'lucide-react';
 import { GlowCard, Reveal, StaggerGrid } from '../components/MotionTech';
 import { PageHero } from '../components/Layout';
@@ -29,6 +33,18 @@ import type {
 
 function getServicePhoto(title: string, category: string): string {
   const txt = `${title} ${category}`.toLowerCase();
+  if (txt.includes('smartphone') || (txt.includes('phone') && !txt.includes('accessor'))) {
+    return '/images/catalog/phone-apple.jpg';
+  }
+  if (txt.includes('laptop') || txt.includes('computing') || txt.includes('workstation')) {
+    return '/images/catalog/laptop-apple.jpg';
+  }
+  if (txt.includes('accessor') || txt.includes('audio') || txt.includes('earbud') || txt.includes('charger')) {
+    return '/images/catalog/acc-audio-buds.jpg';
+  }
+  if (txt.includes('appliance') || txt.includes('tv') || txt.includes('electronic') || txt.includes('router')) {
+    return '/images/catalog/elec-smart-tv.jpg';
+  }
   if (txt.includes('print') || txt.includes('brand') || txt.includes('press')) {
     return '/images/svc-print.jpg';
   }
@@ -36,6 +52,31 @@ function getServicePhoto(title: string, category: string): string {
     return '/images/svc-software.jpg';
   }
   return '/images/svc-web.jpg';
+}
+
+function getServiceIcon(title: string, category: string) {
+  const txt = `${title} ${category}`.toLowerCase();
+  if (txt.includes('smartphone') || (txt.includes('phone') && !txt.includes('accessor'))) {
+    return Smartphone;
+  }
+  if (txt.includes('laptop') || txt.includes('computing')) return Laptop;
+  if (txt.includes('accessor') || txt.includes('audio')) return MonitorSmartphone;
+  if (txt.includes('appliance') || txt.includes('electronic') || txt.includes('tv')) return Tv;
+  if (txt.includes('print')) return Printer;
+  if (txt.includes('software')) return Cpu;
+  return Code2;
+}
+
+function isDeviceService(title: string, category: string): boolean {
+  const txt = `${title} ${category}`.toLowerCase();
+  return (
+    txt.includes('device') ||
+    txt.includes('electronics') ||
+    txt.includes('smartphone') ||
+    txt.includes('laptop') ||
+    txt.includes('accessor') ||
+    txt.includes('appliance')
+  );
 }
 
 const PORTFOLIO_SHOWCASE = [
@@ -192,12 +233,12 @@ export function ServicesPage({
         kicker="SERVICES & SOLUTIONS"
         title={
           <>
-            Full-stack software
+            Software, print &amp;
             <br />
-            <em>and corporate print.</em>
+            <em>verified tech devices.</em>
           </>
         }
-        subtitle="Select any service below to request a custom project scope or corporate quotation."
+        subtitle="Explore our engineering, printing, smartphone, laptop, accessory, and electronic appliance services — select any item to browse the brand catalog or request a quote."
       />
 
       <section className="section-surface">
@@ -217,44 +258,45 @@ export function ServicesPage({
           </div>
 
           <StaggerGrid className="cards-grid" key={category}>
-            {filtered.map((service) => (
-              <GlowCard
-                key={service.id}
-                className="glow-card-visual"
-                onClick={() =>
-                  onNavigate('/contact', `Service Request: ${service.title}`)
-                }
-              >
-                <div className="card-thumb">
-                  <img
-                    src={getServicePhoto(service.title, service.category)}
-                    alt={service.title}
-                    loading="lazy"
-                  />
-                </div>
-                <div className="glow-card-body">
-                  <div className="card-top">
-                    <span className="card-icon">
-                      {service.category.toLowerCase().includes('print') ? (
-                        <Printer size={21} />
-                      ) : service.category.toLowerCase().includes('software') ? (
-                        <Cpu size={21} />
-                      ) : (
-                        <Code2 size={21} />
-                      )}
-                    </span>
-                    <div className="card-kicker">{service.category}</div>
+            {filtered.map((service) => {
+              const Icon = getServiceIcon(service.title, service.category);
+              const isStore = isDeviceService(service.title, service.category);
+              return (
+                <GlowCard
+                  key={service.id}
+                  className="glow-card-visual"
+                  onClick={() =>
+                    isStore
+                      ? onNavigate('/store')
+                      : onNavigate('/contact', `Service Request: ${service.title}`)
+                  }
+                >
+                  <div className="card-thumb">
+                    <img
+                      src={getServicePhoto(service.title, service.category)}
+                      alt={service.title}
+                      loading="lazy"
+                    />
                   </div>
-                  <h3>{service.title}</h3>
-                  <p>{service.description}</p>
-                  <div className="card-foot">
-                    <span className="link-inline">
-                      Request Quotation <ArrowRight size={14} />
-                    </span>
+                  <div className="glow-card-body">
+                    <div className="card-top">
+                      <span className="card-icon">
+                        <Icon size={21} />
+                      </span>
+                      <div className="card-kicker">{service.category}</div>
+                    </div>
+                    <h3>{service.title}</h3>
+                    <p>{service.description}</p>
+                    <div className="card-foot">
+                      <span className="link-inline">
+                        {isStore ? 'Browse Brand Store' : 'Request Quotation'}{' '}
+                        <ArrowRight size={14} />
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </GlowCard>
-            ))}
+                </GlowCard>
+              );
+            })}
           </StaggerGrid>
         </div>
       </section>
