@@ -160,3 +160,49 @@ export interface AdminOverview {
   };
   recentInquiries: ContactInquiry[];
 }
+
+
+export type TechProductCategory =
+  | 'PHONES'
+  | 'LAPTOPS'
+  | 'PHONE_ACCESSORIES'
+  | 'ELECTRONIC_APPLIANCES';
+
+export interface TechProduct {
+  id: string;
+  name: string;
+  slug: string;
+  category: TechProductCategory;
+  brand: string;
+  modelNumber: string;
+  condition: string;
+  specsSummary: string;
+  description: string;
+  imageUrl: string;
+  priceNgn: number | null;
+  showPrice: boolean;
+  stockStatus: 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'PRE_ORDER';
+  warranty: string;
+  featured: boolean;
+  active: boolean;
+  sortOrder: number;
+  divisionId: string | null;
+  createdAt: string;
+}
+
+export interface StoreOrderRecord {
+  id: string;
+  orderReference: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  notes: string;
+  itemsJson: string;
+  totalAmountNgn: number;
+  orderType: string;
+  paymentStatus: string;
+  paystackRef: string;
+  orderStatus: 'NEW' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED';
+  createdAt: string;
+}

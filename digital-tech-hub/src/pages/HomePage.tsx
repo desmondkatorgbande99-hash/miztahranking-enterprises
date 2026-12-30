@@ -5,15 +5,26 @@ import {
   Code2,
   Cpu,
   FolderGit2,
+  Laptop,
   Layers,
+  MonitorSmartphone,
   Printer,
   Rocket,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Terminal,
+  Tv,
 } from 'lucide-react';
 import { PARENT_SITE_URL } from '../lib/api';
-import type { HubPath, NewsPost, ProjectItem, ServiceItem } from '../types';
+import type {
+  HubPath,
+  NewsPost,
+  ProductCategory,
+  ProjectItem,
+  ServiceItem,
+  TechProduct,
+} from '../types';
 import {
   AnimatedCounter,
   GlowCard,
@@ -25,13 +36,50 @@ import { TechCanvas } from '../components/TechCanvas';
 
 const TECH_TICKER = [
   'Full-Stack Web Engineering',
-  'React & TypeScript',
-  'Node.js & PostgreSQL',
+  'Smartphones by Brand (Apple, Samsung, Pixel, Redmi, Tecno, Infinix)',
+  'Laptops & Workstations (MacBook, HP, Dell, Lenovo, Asus)',
+  'Phone Accessories & Audio Gear',
+  'Smart TVs, Printers & Office Electronics',
   'Custom Business Software',
-  'Institutional Portals',
   'Corporate Printing & Brand Collateral',
-  'UI / UX Architecture',
   'API & Cloud Deployment',
+];
+
+const STORE_DEPARTMENTS: Array<{
+  category: ProductCategory;
+  title: string;
+  brands: string;
+  image: string;
+  icon: typeof Smartphone;
+}> = [
+  {
+    category: 'PHONES',
+    title: 'Smartphones by Brand',
+    brands: 'Apple iPhone · Samsung · Pixel · Redmi · Tecno · Infinix',
+    image: '/images/catalog/phone-apple.jpg',
+    icon: Smartphone,
+  },
+  {
+    category: 'LAPTOPS',
+    title: 'Laptops & Workstations',
+    brands: 'Apple MacBook · HP · Dell · Lenovo · Asus',
+    image: '/images/catalog/laptop-mac.jpg',
+    icon: Laptop,
+  },
+  {
+    category: 'PHONE_ACCESSORIES',
+    title: 'Phone Accessories & Audio',
+    brands: 'AirPods · Oraimo · JBL · Fast Chargers · Power Banks',
+    image: '/images/catalog/acc-audio-buds.jpg',
+    icon: MonitorSmartphone,
+  },
+  {
+    category: 'ELECTRONIC_APPLIANCES',
+    title: 'Electronic Appliances & Office Gear',
+    brands: 'Smart TVs · Laser Printers · Starlink & Mesh Routers',
+    image: '/images/catalog/elec-smart-tv.jpg',
+    icon: Tv,
+  },
 ];
 
 const WORKFLOW = [
@@ -75,13 +123,17 @@ function getServiceImage(title: string, category: string): string {
 export function HomePage({
   services,
   projects,
+  products,
   news,
   onNavigate,
+  onOpenStoreCategory,
 }: {
   services: ServiceItem[];
   projects: ProjectItem[];
+  products: TechProduct[];
   news: NewsPost[];
   onNavigate: (path: HubPath, prefillSubject?: string) => void;
+  onOpenStoreCategory: (category: ProductCategory, brand?: string) => void;
 }) {
   return (
     <>
@@ -123,9 +175,10 @@ export function HomePage({
               animate="visible"
             >
               We engineer modern web applications, custom business software,
-              institutional portals and corporate printing solutions — operating
-              as the flagship technology arm of{' '}
-              <strong>MiztahRanking Enterprises Limited</strong>.
+              corporate printing solutions — and supply verified{' '}
+              <strong>smartphones, laptops, accessories &amp; electronics</strong>{' '}
+              organized by leading global brands as the flagship technology arm
+              of <strong>MiztahRanking Enterprises Limited</strong>.
             </motion.p>
 
             <motion.div
@@ -137,15 +190,15 @@ export function HomePage({
             >
               <button
                 className="btn-aurora"
-                onClick={() => onNavigate('/contact', 'New Digital Project')}
+                onClick={() => onNavigate('/store')}
               >
-                Start a Project <ArrowRight size={16} />
+                Explore Devices Store <ArrowRight size={16} />
               </button>
               <button
                 className="btn-outline"
-                onClick={() => onNavigate('/projects')}
+                onClick={() => onNavigate('/contact', 'New Digital Project')}
               >
-                Explore Projects &amp; Portfolio
+                Start a Software / Print Project
               </button>
             </motion.div>
 
@@ -157,13 +210,19 @@ export function HomePage({
               animate="visible"
             >
               <span>
+                <Smartphone size={13} /> Branded Phones
+              </span>
+              <span>
+                <Laptop size={13} /> Laptops &amp; Electronics
+              </span>
+              <span>
                 <Code2 size={13} /> Web &amp; Software
               </span>
               <span>
                 <Printer size={13} /> Corporate Print
               </span>
               <span>
-                <ShieldCheck size={13} /> Secure APIs
+                <ShieldCheck size={13} /> Warranty &amp; Support
               </span>
             </motion.div>
           </div>
@@ -193,27 +252,35 @@ export function HomePage({
             </div>
 
             <div className="console-capabilities">
+              <button onClick={() => onOpenStoreCategory('PHONES')}>
+                <Smartphone size={16} />
+                <div>
+                  <b>Smartphones by Brand</b>
+                  <small>Apple · Samsung · Pixel · Redmi · Tecno · Infinix</small>
+                </div>
+                <ArrowRight size={14} />
+              </button>
+              <button onClick={() => onOpenStoreCategory('LAPTOPS')}>
+                <Laptop size={16} />
+                <div>
+                  <b>Laptops &amp; Workstations</b>
+                  <small>MacBook · HP · Dell · Lenovo · Asus</small>
+                </div>
+                <ArrowRight size={14} />
+              </button>
               <button onClick={() => onNavigate('/services')}>
                 <Code2 size={16} />
                 <div>
-                  <b>Web &amp; Portal Engineering</b>
-                  <small>React · TypeScript · PostgreSQL</small>
+                  <b>Web, Software &amp; Print Engineering</b>
+                  <small>Custom Portals · Automation · Corporate Print</small>
                 </div>
                 <ArrowRight size={14} />
               </button>
-              <button onClick={() => onNavigate('/services')}>
-                <Layers size={16} />
+              <button onClick={() => onOpenStoreCategory('ELECTRONIC_APPLIANCES')}>
+                <Tv size={16} />
                 <div>
-                  <b>Custom Business Software</b>
-                  <small>Automation · Dashboards · APIs</small>
-                </div>
-                <ArrowRight size={14} />
-              </button>
-              <button onClick={() => onNavigate('/services')}>
-                <Printer size={16} />
-                <div>
-                  <b>Corporate Printing &amp; Brand</b>
-                  <small>Collateral · Banners · Identity</small>
+                  <b>Accessories &amp; Electronic Appliances</b>
+                  <small>Audio · Smart TVs · Printers · Networking</small>
                 </div>
                 <ArrowRight size={14} />
               </button>
@@ -260,6 +327,60 @@ export function HomePage({
             </strong>
             <span>Custom-Built Solutions</span>
           </div>
+        </div>
+      </section>
+
+      {/* Devices & Electronics Storefront Preview */}
+      <section className="section-alt">
+        <div className="container">
+          <Reveal className="section-heading">
+            <div>
+              <div className="section-kicker">DEVICES &amp; HARDWARE STORE</div>
+              <h2>
+                Shop phones, laptops &amp; <em>electronics by brand.</em>
+              </h2>
+            </div>
+            <button className="text-link" onClick={() => onNavigate('/store')}>
+              Open full store ({products.length || 16}+ models) <ArrowRight size={16} />
+            </button>
+          </Reveal>
+
+          <StaggerGrid className="store-dept-grid">
+            {STORE_DEPARTMENTS.map((dept) => {
+              const Icon = dept.icon;
+              const imgPath =
+                dept.category === 'LAPTOPS'
+                  ? '/images/catalog/laptop-apple.jpg'
+                  : dept.image;
+              return (
+                <GlowCard
+                  key={dept.category}
+                  className="glow-card-visual"
+                  onClick={() => onOpenStoreCategory(dept.category)}
+                >
+                  <div className="card-thumb">
+                    <img src={imgPath} alt={dept.title} loading="lazy" />
+                  </div>
+                  <div className="glow-card-body">
+                    <div className="card-top" style={{ marginBottom: 12 }}>
+                      <span className="card-icon">
+                        <Icon size={20} />
+                      </span>
+                      <span className="badge-aurora">Shop by Brand</span>
+                    </div>
+                    <h3>{dept.title}</h3>
+                    <p>{dept.brands}</p>
+                    <div className="card-foot">
+                      <span>Verified Hardware</span>
+                      <span className="link-inline">
+                        Browse brand catalog <ArrowRight size={14} />
+                      </span>
+                    </div>
+                  </div>
+                </GlowCard>
+              );
+            })}
+          </StaggerGrid>
         </div>
       </section>
 

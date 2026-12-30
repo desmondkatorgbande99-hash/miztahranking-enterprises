@@ -5,6 +5,7 @@ import type {
   ProjectItem,
   ServiceItem,
   SiteContentMap,
+  TechProduct,
 } from '../types';
 
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
@@ -28,24 +29,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return payload as T;
 }
 
-export interface InquiryStatusLookup {
-  referenceCode: string;
-  name: string;
-  subject: string;
-  status: 'NEW' | 'IN_PROGRESS' | 'RESOLVED';
-  aiHandled: boolean;
-  createdAt: string;
-  division?: { name: string; slug: string | null } | null;
-  replies: Array<{
-    id: string;
-    senderType: string;
-    senderName: string;
-    subject: string;
-    body: string;
-    createdAt: string;
-  }>;
-}
-
 export const hubApi = {
   getDivision: () =>
     request<DivisionInfo>(`/api/businesses/${DIVISION_SLUG}`),
@@ -58,6 +41,55 @@ export const hubApi = {
   getNews: () => request<NewsPost[]>(`/api/news?division=${DIVISION_SLUG}`),
   getOpportunities: () =>
     request<OpportunityItem[]>(`/api/opportunities?division=${DIVISION_SLUG}`),
+  getStoreProducts: (params?: { category?: string; brand?: string; q?: string }) => {
+    const sp = new URLSearchParams();
+    if (params?.category && params.category !== 'ALL') {
+      sp.set('category', params.category);
+    }
+    if (params?.brand && params.brand !== 'ALL') {
+      sp.set('brand', params.brand);
+    }
+    if (params?.q?.trim()) {
+      sp.set('q', params.q.trim());
+    }
+    const qs = sp.toString();
+    return request<{ paystackEnabled: boolean; items: TechProduct[] }>(
+      `/api/store/products${qs ? `?${qs}` : ''}`,
+    );
+  },
+  submitStoreOrder: (data: {
+    customerName: string;
+    customerEmail: string;
+    customerPhone: string;
+    deliveryAddress?: string;
+    notes?: string;
+    paymentMode: 'ORDER_INQUIRY' | 'PAYSTACK';
+    callbackUrl?: string;
+    items: Array<{ productId: string; quantity: number }>;
+  }) =>
+    request<{
+      order: {
+        id: string;
+        orderReference: string;
+        totalAmountNgn: number;
+        orderType: string;
+        paymentStatus: string;
+      };
+      authorizationUrl: string | null;
+      paystackEnabled: boolean;
+      message: string;
+    }>('/api/store/orders', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  verifyStoreOrder: (reference: string) =>
+    request<{
+      id: string;
+      orderReference: string;
+      totalAmountNgn: number;
+      paymentStatus: string;
+      orderStatus: string;
+    }>(`/api/store/orders/verify/${encodeURIComponent(reference)}`),
   submitContact: (data: {
     name: string;
     email: string;
@@ -69,10 +101,5 @@ export const hubApi = {
     request<{ message: string; id: string; referenceCode: string }>('/api/contact', {
       method: 'POST',
       body: JSON.stringify({ ...data, divisionSlug: DIVISION_SLUG }),
-    }),
-  checkContactStatus: (data: { referenceCode: string; email: string }) =>
-    request<InquiryStatusLookup>('/api/contact/status', {
-      method: 'POST',
-      body: JSON.stringify(data),
     }),
 };

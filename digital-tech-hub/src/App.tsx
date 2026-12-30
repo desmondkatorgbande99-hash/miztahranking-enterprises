@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { CartDrawer } from './components/CartDrawer';
 import { Layout } from './components/Layout';
 import { MiztahAiWidget } from './components/MiztahAiWidget';
 import type { ThemeMode } from './components/ThemeToggle';
@@ -12,26 +13,32 @@ import {
   ProjectsPage,
   ServicesPage,
 } from './pages/HubPages';
+import { StorePage } from './pages/StorePage';
 import type {
+  CartItem,
   DivisionInfo,
   HubPath,
   NewsPost,
   OpportunityItem,
+  ProductCategory,
   ProjectItem,
   ServiceItem,
   SiteContentMap,
+  TechProduct,
 } from './types';
 
 const VALID_PATHS = new Set<HubPath>([
   '/',
   '/about',
   '/services',
+  '/store',
   '/projects',
   '/opportunities',
   '/contact',
 ]);
 
 const THEME_KEY = 'miztahranking_theme';
+const CART_KEY = 'miztahranking_hub_cart';
 
 function readPath(): HubPath {
   const path = window.location.pathname as HubPath;
@@ -46,15 +53,33 @@ function getInitialTheme(): ThemeMode {
     : 'light';
 }
 
+function readStoredCart(): CartItem[] {
+  try {
+    const raw = localStorage.getItem(CART_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export function App() {
   const [currentPath, setCurrentPath] = useState<HubPath>(readPath);
   const [prefillSubject, setPrefillSubject] = useState('');
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
 
+  const [storeCategory, setStoreCategory] = useState<'ALL' | ProductCategory>('ALL');
+  const [storeBrand, setStoreBrand] = useState<string>('ALL');
+  const [cart, setCart] = useState<CartItem[]>(readStoredCart);
+  const [cartOpen, setCartOpen] = useState(false);
+
   const [division, setDivision] = useState<DivisionInfo | null>(null);
   const [siteContent, setSiteContent] = useState<SiteContentMap>({});
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [products, setProducts] = useState<TechProduct[]>([]);
+  const [paystackEnabled, setPaystackEnabled] = useState(false);
   const [news, setNews] = useState<NewsPost[]>([]);
   const [opportunities, setOpportunities] = useState<OpportunityItem[]>([]);
 
@@ -63,13 +88,17 @@ export function App() {
     localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
 
+  useEffect(() => {
+    localStorage.setItem(CART_KEY, JSON.stringify(cart));
+  }, [cart]);
+
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
   const loadData = useCallback(async () => {
     try {
-      const [divRes, contentRes, svcRes, prjRes, newsRes, oppRes] =
+      const [divRes, contentRes, svcRes, prjRes, newsRes, oppRes, storeRes] =
         await Promise.all([
           hubApi.getDivision(),
           hubApi.getSiteContent(),
@@ -77,6 +106,7 @@ export function App() {
           hubApi.getProjects(),
           hubApi.getNews(),
           hubApi.getOpportunities(),
+          hubApi.getStoreProducts().catch(() => ({ paystackEnabled: false, items: [] })),
         ]);
       setDivision(divRes);
       setSiteContent(contentRes.map);
@@ -84,6 +114,8 @@ export function App() {
       setProjects(prjRes);
       setNews(newsRes);
       setOpportunities(oppRes);
+      setProducts(storeRes.items);
+      setPaystackEnabled(storeRes.paystackEnabled);
     } catch (err) {
       console.error('Failed to load Digital Tech Hub data:', err);
     }
@@ -112,12 +144,52 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openStoreCategory = (category: ProductCategory, brand?: string) => {
+    setStoreCategory(category);
+    setStoreBrand(brand || 'ALL');
+    navigate('/store');
+  };
+
+  const addToCart = (product: TechProduct) => {
+    setCart((prev) => {
+      const existing = prev.find((c) => c.product.id === product.id);
+      if (existing) {
+        return prev.map((c) =>
+          c.product.id === product.id
+            ? { product, quantity: c.quantity + 1 }
+            : c,
+        );
+      }
+      return [...prev, { product, quantity: 1 }];
+    });
+  };
+
+  const updateCartQty = (productId: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((c) =>
+          c.product.id === productId
+            ? { ...c, quantity: c.quantity + delta }
+            : c,
+        )
+        .filter((c) => c.quantity > 0),
+    );
+  };
+
+  const removeFromCart = (productId: string) => {
+    setCart((prev) => prev.filter((c) => c.product.id !== productId));
+  };
+
+  const cartCount = cart.reduce((acc, c) => acc + c.quantity, 0);
+
   return (
     <MotionConfig reducedMotion="user">
       <Layout
         currentPath={currentPath}
         theme={theme}
+        cartCount={cartCount}
         onToggleTheme={toggleTheme}
+        onOpenCart={() => setCartOpen(true)}
         onNavigate={navigate}
       >
         <AnimatePresence mode="wait">
@@ -132,8 +204,10 @@ export function App() {
               <HomePage
                 services={services}
                 projects={projects}
+                products={products}
                 news={news}
                 onNavigate={navigate}
+                onOpenStoreCategory={openStoreCategory}
               />
             )}
             {currentPath === '/about' && (
@@ -145,6 +219,16 @@ export function App() {
             )}
             {currentPath === '/services' && (
               <ServicesPage services={services} onNavigate={navigate} />
+            )}
+            {currentPath === '/store' && (
+              <StorePage
+                products={products}
+                initialCategory={storeCategory}
+                initialBrand={storeBrand}
+                onAddToCart={addToCart}
+                onOpenCart={() => setCartOpen(true)}
+                onNavigate={navigate}
+              />
             )}
             {currentPath === '/projects' && (
               <ProjectsPage projects={projects} onNavigate={navigate} />
@@ -163,6 +247,17 @@ export function App() {
             )}
           </motion.div>
         </AnimatePresence>
+
+        <CartDrawer
+          open={cartOpen}
+          onClose={() => setCartOpen(false)}
+          items={cart}
+          paystackEnabled={paystackEnabled}
+          onUpdateQty={updateCartQty}
+          onRemove={removeFromCart}
+          onClearCart={() => setCart([])}
+        />
+
         <MiztahAiWidget
           assistantSlug="digital-tech-hub"
           palette={{

@@ -284,7 +284,7 @@ export async function getPublicAssistantConfig(slug: string) {
 }
 
 async function fetchGroundingContext(assistantSlug: string) {
-  const [siteContent, divisions, services, projects, news, opportunities, docs] =
+  const [siteContent, divisions, services, projects, news, opportunities, docs, products] =
     await Promise.all([
       prisma.siteContent.findMany({ orderBy: { key: 'asc' } }),
       prisma.businessDivision.findMany({ orderBy: { sortOrder: 'asc' } }),
@@ -312,9 +312,15 @@ async function fetchGroundingContext(assistantSlug: string) {
         },
         orderBy: { updatedAt: 'desc' },
       }),
+      assistantSlug === 'digital-tech-hub' || assistantSlug === 'corporate'
+        ? prisma.techProduct.findMany({
+            where: { active: true },
+            orderBy: [{ category: 'asc' }, { brand: 'asc' }, { sortOrder: 'asc' }],
+          })
+        : Promise.resolve([]),
     ]);
 
-  return { siteContent, divisions, services, projects, news, opportunities, docs };
+  return { siteContent, divisions, services, projects, news, opportunities, docs, products };
 }
 
 export async function buildGroundingContext(assistantSlug: string) {
@@ -381,6 +387,19 @@ function buildSystemInstruction(
           .join('\n')
       : 'None added yet.';
 
+  const productLines =
+    context.products && context.products.length > 0
+      ? context.products
+          .map((p) => {
+            const priceLabel =
+              p.showPrice && p.priceNgn && p.priceNgn > 0
+                ? `Confirmed Price: ₦${p.priceNgn.toLocaleString()}`
+                : 'Price: Confirmed on request (NEVER invent a price)';
+            return `- [${p.category} · Brand: ${p.brand}] ${p.name} (${p.condition}) — ${p.specsSummary} — ${priceLabel} (${p.stockStatus})`;
+          })
+          .join('\n')
+      : '';
+
   return `${config.systemPrompt}
 
 CORE SAFEGUARDS & GROUNDING RULES (STRICT):
@@ -425,7 +444,11 @@ Opportunities:
 ${oppLines}
 
 Approved Knowledge Base & FAQs:
-${docLines}`;
+${docLines}${
+    productLines
+      ? `\n\nDigital Tech Hub Devices & Electronics Catalog:\n${productLines}`
+      : ''
+  }`;
 }
 
 export async function callGeminiJson(params: {

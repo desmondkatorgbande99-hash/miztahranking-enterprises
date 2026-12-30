@@ -11,6 +11,8 @@ import {
 } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import { sendAdminInquiryReply } from '../services/inquiryAutomation.js';
+import { invalidateAiCache } from '../services/aiEngine.js';
+import { ensureStoreCatalog } from '../services/storeSeed.js';
 
 export const adminRouter = Router();
 
@@ -1064,3 +1066,268 @@ adminRouter.delete(
     }
   },
 );
+
+// --- Digital Tech Hub Hardware & Electronics Store ---
+const techProductSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  slug: z.string().trim().max(160).optional(),
+  category: z.enum([
+    'PHONES',
+    'LAPTOPS',
+    'PHONE_ACCESSORIES',
+    'ELECTRONIC_APPLIANCES',
+  ]),
+  brand: z.string().trim().min(1).max(80),
+  modelNumber: z.string().trim().max(80).optional().default(''),
+  condition: z.string().trim().max(80).optional().default('Brand New'),
+  specsSummary: z.string().trim().max(300).optional().default(''),
+  description: z.string().trim().min(5).max(3000),
+  imageUrl: z.string().trim().max(500).optional().default(''),
+  priceNgn: z.number().int().positive().nullable().optional(),
+  showPrice: z.boolean().optional().default(false),
+  stockStatus: z
+    .enum(['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK', 'PRE_ORDER'])
+    .optional()
+    .default('IN_STOCK'),
+  warranty: z.string().trim().max(160).optional().default(''),
+  featured: z.boolean().optional().default(false),
+  active: z.boolean().optional().default(true),
+  sortOrder: z.number().int().optional().default(0),
+});
+
+function slugifyProduct(val: string): string {
+  return val
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+    .slice(0, 120);
+}
+
+function canManageTechStore(req: AuthenticatedRequest, techHubDivisionId: string | null) {
+  if (req.admin?.role === 'SUPER_ADMIN') return true;
+  return Boolean(req.admin?.divisionId && techHubDivisionId && req.admin.divisionId === techHubDivisionId);
+}
+
+adminRouter.get('/store/products', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    await ensureStoreCatalog();
+    const techHub = await prisma.businessDivision.findUnique({
+      where: { slug: 'digital-tech-hub' },
+      select: { id: true },
+    });
+    if (!canManageTechStore(req, techHub?.id ?? null)) {
+      return res.status(403).json({ message: 'Tech Hub store access restricted' });
+    }
+    const items = await prisma.techProduct.findMany({
+      orderBy: [{ category: 'asc' }, { brand: 'asc' }, { sortOrder: 'asc' }],
+    });
+    return res.json(items);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+adminRouter.post('/store/products', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const techHub = await prisma.businessDivision.findUnique({
+      where: { slug: 'digital-tech-hub' },
+      select: { id: true },
+    });
+    if (!canManageTechStore(req, techHub?.id ?? null)) {
+      return res.status(403).json({ message: 'Tech Hub store access restricted' });
+    }
+    const data = parseBody(techProductSchema, req.body, res);
+    if (!data) return;
+
+    const baseSlug = slugifyProduct(data.slug || `${data.brand}-${data.name}`);
+    const existingSlug = await prisma.techProduct.findUnique({ where: { slug: baseSlug } });
+    const slug = existingSlug ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
+
+    const created = await prisma.techProduct.create({
+      data: {
+        name: data.name,
+        slug,
+        category: data.category,
+        brand: data.brand,
+        modelNumber: data.modelNumber,
+        condition: data.condition,
+        specsSummary: data.specsSummary,
+        description: data.description,
+        imageUrl: data.imageUrl,
+        priceNgn: data.priceNgn ?? null,
+        showPrice: Boolean(data.showPrice && data.priceNgn && data.priceNgn > 0),
+        stockStatus: data.stockStatus,
+        warranty: data.warranty,
+        featured: data.featured,
+        active: data.active,
+        sortOrder: data.sortOrder,
+        divisionId: techHub?.id ?? null,
+      },
+    });
+    invalidateAiCache();
+    return res.status(201).json(created);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+adminRouter.put('/store/products/:id', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const techHub = await prisma.businessDivision.findUnique({
+      where: { slug: 'digital-tech-hub' },
+      select: { id: true },
+    });
+    if (!canManageTechStore(req, techHub?.id ?? null)) {
+      return res.status(403).json({ message: 'Tech Hub store access restricted' });
+    }
+    const data = parseBody(techProductSchema.partial(), req.body, res);
+    if (!data) return;
+
+    const id = String(req.params.id);
+    const existing = await prisma.techProduct.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ message: 'Product not found' });
+    }
+
+    const nextPrice = data.priceNgn !== undefined ? data.priceNgn : existing.priceNgn;
+    const nextShow =
+      data.showPrice !== undefined
+        ? Boolean(data.showPrice && nextPrice && nextPrice > 0)
+        : Boolean(existing.showPrice && nextPrice && nextPrice > 0);
+
+    const updated = await prisma.techProduct.update({
+      where: { id },
+      data: {
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.category !== undefined ? { category: data.category } : {}),
+        ...(data.brand !== undefined ? { brand: data.brand } : {}),
+        ...(data.modelNumber !== undefined ? { modelNumber: data.modelNumber } : {}),
+        ...(data.condition !== undefined ? { condition: data.condition } : {}),
+        ...(data.specsSummary !== undefined ? { specsSummary: data.specsSummary } : {}),
+        ...(data.description !== undefined ? { description: data.description } : {}),
+        ...(data.imageUrl !== undefined ? { imageUrl: data.imageUrl } : {}),
+        ...(data.priceNgn !== undefined ? { priceNgn: data.priceNgn } : {}),
+        showPrice: nextShow,
+        ...(data.stockStatus !== undefined ? { stockStatus: data.stockStatus } : {}),
+        ...(data.warranty !== undefined ? { warranty: data.warranty } : {}),
+        ...(data.featured !== undefined ? { featured: data.featured } : {}),
+        ...(data.active !== undefined ? { active: data.active } : {}),
+        ...(data.sortOrder !== undefined ? { sortOrder: data.sortOrder } : {}),
+      },
+    });
+    invalidateAiCache();
+    return res.json(updated);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+adminRouter.patch('/store/products/:id/price', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const techHub = await prisma.businessDivision.findUnique({
+      where: { slug: 'digital-tech-hub' },
+      select: { id: true },
+    });
+    if (!canManageTechStore(req, techHub?.id ?? null)) {
+      return res.status(403).json({ message: 'Tech Hub store access restricted' });
+    }
+    const data = parseBody(
+      z.object({
+        priceNgn: z.number().int().nonnegative().nullable(),
+        showPrice: z.boolean(),
+        stockStatus: z
+          .enum(['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK', 'PRE_ORDER'])
+          .optional(),
+      }),
+      req.body,
+      res,
+    );
+    if (!data) return;
+
+    const cleanPrice = data.priceNgn && data.priceNgn > 0 ? data.priceNgn : null;
+    const updated = await prisma.techProduct.update({
+      where: { id: String(req.params.id) },
+      data: {
+        priceNgn: cleanPrice,
+        showPrice: Boolean(data.showPrice && cleanPrice),
+        ...(data.stockStatus ? { stockStatus: data.stockStatus } : {}),
+      },
+    });
+    invalidateAiCache();
+    return res.json(updated);
+  } catch (err) {
+    if (isNotFoundError(err)) {
+      return res.status(404).json({ message: 'Product not found' });
+    }
+    return next(err);
+  }
+});
+
+adminRouter.delete('/store/products/:id', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const techHub = await prisma.businessDivision.findUnique({
+      where: { slug: 'digital-tech-hub' },
+      select: { id: true },
+    });
+    if (!canManageTechStore(req, techHub?.id ?? null)) {
+      return res.status(403).json({ message: 'Tech Hub store access restricted' });
+    }
+    await prisma.techProduct.delete({ where: { id: String(req.params.id) } });
+    invalidateAiCache();
+    return res.status(204).send();
+  } catch (err) {
+    if (isNotFoundError(err)) {
+      return res.status(404).json({ message: 'Product not found' });
+    }
+    return next(err);
+  }
+});
+
+adminRouter.get('/store/orders', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const techHub = await prisma.businessDivision.findUnique({
+      where: { slug: 'digital-tech-hub' },
+      select: { id: true },
+    });
+    if (!canManageTechStore(req, techHub?.id ?? null)) {
+      return res.status(403).json({ message: 'Tech Hub store access restricted' });
+    }
+    const orders = await prisma.storeOrder.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+    return res.json(orders);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+adminRouter.patch('/store/orders/:id', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const techHub = await prisma.businessDivision.findUnique({
+      where: { slug: 'digital-tech-hub' },
+      select: { id: true },
+    });
+    if (!canManageTechStore(req, techHub?.id ?? null)) {
+      return res.status(403).json({ message: 'Tech Hub store access restricted' });
+    }
+    const data = parseBody(
+      z.object({
+        orderStatus: z.enum(['NEW', 'PROCESSING', 'COMPLETED', 'CANCELLED']),
+      }),
+      req.body,
+      res,
+    );
+    if (!data) return;
+
+    const updated = await prisma.storeOrder.update({
+      where: { id: String(req.params.id) },
+      data: { orderStatus: data.orderStatus },
+    });
+    return res.json(updated);
+  } catch (err) {
+    if (isNotFoundError(err)) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+    return next(err);
+  }
+});

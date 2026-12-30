@@ -5,6 +5,8 @@ import { publicRouter } from './routes/public.js';
 import { adminRouter } from './routes/admin.js';
 import { aiRouter } from './routes/ai.js';
 import { adminAiRouter } from './routes/adminAi.js';
+import { storeRouter } from './routes/store.js';
+import { ensureStoreCatalog } from './services/storeSeed.js';
 import { getJwtSecret } from './middleware/auth.js';
 import { prisma } from './lib/prisma.js';
 
@@ -42,6 +44,7 @@ app.use('/api/admin/ai', adminAiRouter);
 app.use(express.json({ limit: '1mb' }));
 
 app.use('/api', publicRouter);
+app.use('/api/store', storeRouter);
 app.use('/api/admin', adminRouter);
 
 app.use((_req, res) => {
@@ -72,5 +75,6 @@ app.listen(PORT, () => {
       where: { status: { not: 'ACTIVE' } },
       data: { status: 'ACTIVE' },
     }),
-  ]).catch((err) => console.error('Status normalization warning:', err));
+    ensureStoreCatalog(),
+  ]).catch((err) => console.error('Boot maintenance warning:', err));
 });

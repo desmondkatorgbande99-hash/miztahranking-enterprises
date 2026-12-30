@@ -7,6 +7,7 @@ import {
   Building2,
   Cpu,
   Menu,
+  ShoppingCart,
   X,
 } from 'lucide-react';
 import { PARENT_SITE_URL } from '../lib/api';
@@ -17,21 +18,26 @@ const NAV_ITEMS: { label: string; path: HubPath }[] = [
   { label: 'Home', path: '/' },
   { label: 'About Hub', path: '/about' },
   { label: 'Services', path: '/services' },
+  { label: 'Devices & Store', path: '/store' },
   { label: 'Projects & Portfolio', path: '/projects' },
-  { label: 'Careers & Opportunities', path: '/opportunities' },
+  { label: 'Opportunities', path: '/opportunities' },
   { label: 'Contact', path: '/contact' },
 ];
 
 export function Layout({
   currentPath,
   theme,
+  cartCount,
   onToggleTheme,
+  onOpenCart,
   onNavigate,
   children,
 }: {
   currentPath: HubPath;
   theme: ThemeMode;
+  cartCount: number;
   onToggleTheme: () => void;
+  onOpenCart: () => void;
   onNavigate: (path: HubPath, prefillSubject?: string) => void;
   children: ReactNode;
 }) {
@@ -92,8 +98,19 @@ export function Layout({
 
           <div className="header-actions">
             <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-            <button className="nav-cta" onClick={() => handleNav('/contact')}>
-              Start a Project <ArrowRight size={15} />
+            <button
+              type="button"
+              className="cart-nav-btn"
+              onClick={onOpenCart}
+              aria-label="Open device cart"
+              title="Open cart"
+            >
+              <ShoppingCart size={16} />
+              <span>Cart</span>
+              {cartCount > 0 && <b className="cart-badge">{cartCount}</b>}
+            </button>
+            <button className="nav-cta" onClick={() => handleNav('/store')}>
+              Shop Devices <ArrowRight size={15} />
             </button>
             <button
               className="mobile-toggle"
@@ -118,8 +135,9 @@ export function Layout({
                 className="footer-logo-banner"
               />
               <p>
-                Technology, software engineering, web platforms and corporate
-                printing — operating as a flagship division of{' '}
+                Technology, software engineering, web platforms, corporate
+                printing, and verified smartphones, laptops &amp; electronics —
+                a flagship division of{' '}
                 <strong>MiztahRanking Enterprises Limited</strong>.
               </p>
             </div>
@@ -128,6 +146,9 @@ export function Layout({
               <b>TECH HUB</b>
               <button onClick={() => handleNav('/about')}>About Hub</button>
               <button onClick={() => handleNav('/services')}>Services</button>
+              <button onClick={() => handleNav('/store')}>
+                Phones, Laptops &amp; Store
+              </button>
               <button onClick={() => handleNav('/projects')}>
                 Projects &amp; Portfolio
               </button>

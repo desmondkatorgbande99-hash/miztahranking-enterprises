@@ -46,6 +46,8 @@ model BusinessDivision {
   aiConfig      AiAssistantConfig?
   aiKnowledge   AiKnowledgeDoc[]
   aiConvos      AiConversation[]
+  techProducts  TechProduct[]
+  storeOrders   StoreOrder[]
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 }
@@ -196,4 +198,48 @@ model AiMessage {
   unanswered     Boolean        @default(false)
   provider       String         @default("")
   createdAt      DateTime       @default(now())
+}
+
+model TechProduct {
+  id           String            @id @default(cuid())
+  name         String
+  slug         String            @unique
+  category     String            @default("PHONES")
+  brand        String
+  modelNumber  String            @default("")
+  condition    String            @default("Brand New")
+  specsSummary String            @default("")
+  description  String            @db.Text
+  imageUrl     String            @default("")
+  priceNgn     Int?
+  showPrice    Boolean           @default(false)
+  stockStatus  String            @default("IN_STOCK")
+  warranty     String            @default("Official Manufacturer Warranty")
+  featured     Boolean           @default(false)
+  active       Boolean           @default(true)
+  sortOrder    Int               @default(0)
+  divisionId   String?
+  division     BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+}
+
+model StoreOrder {
+  id              String            @id @default(cuid())
+  orderReference  String            @unique
+  customerName    String
+  customerEmail   String
+  customerPhone   String            @default("")
+  deliveryAddress String            @default("")
+  notes           String            @default("") @db.Text
+  itemsJson       String            @db.Text
+  totalAmountNgn  Int               @default(0)
+  orderType       String            @default("ORDER_INQUIRY")
+  paymentStatus   String            @default("QUOTE_REQUESTED")
+  paystackRef     String            @default("")
+  orderStatus     String            @default("NEW")
+  divisionId      String?
+  division        BusinessDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 }

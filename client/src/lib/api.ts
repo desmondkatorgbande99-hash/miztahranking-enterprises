@@ -12,6 +12,8 @@ import type {
   ServiceItem,
   SiteContentEntry,
   SiteContentMap,
+  StoreOrderRecord,
+  TechProduct,
 } from '../types';
 
 const TOKEN_KEY = 'miztahranking_admin_token';
@@ -471,5 +473,91 @@ export const adminApi = {
       method: 'POST',
       auth: true,
       body: JSON.stringify(to ? { to } : {}),
+    }),
+
+  // Digital Tech Hub Hardware & Electronics Storefront
+  listStoreProducts: () =>
+    request<TechProduct[]>('/api/admin/store/products', { auth: true }),
+
+  createStoreProduct: (data: {
+    name: string;
+    category: TechProduct['category'];
+    brand: string;
+    modelNumber?: string;
+    condition?: string;
+    specsSummary?: string;
+    description: string;
+    imageUrl?: string;
+    priceNgn?: number | null;
+    showPrice?: boolean;
+    stockStatus?: TechProduct['stockStatus'];
+    warranty?: string;
+    featured?: boolean;
+    active?: boolean;
+    sortOrder?: number;
+  }) =>
+    request<TechProduct>('/api/admin/store/products', {
+      method: 'POST',
+      auth: true,
+      body: JSON.stringify(data),
+    }),
+
+  updateStoreProduct: (
+    id: string,
+    data: Partial<{
+      name: string;
+      category: TechProduct['category'];
+      brand: string;
+      modelNumber: string;
+      condition: string;
+      specsSummary: string;
+      description: string;
+      imageUrl: string;
+      priceNgn: number | null;
+      showPrice: boolean;
+      stockStatus: TechProduct['stockStatus'];
+      warranty: string;
+      featured: boolean;
+      active: boolean;
+      sortOrder: number;
+    }>,
+  ) =>
+    request<TechProduct>(`/api/admin/store/products/${id}`, {
+      method: 'PUT',
+      auth: true,
+      body: JSON.stringify(data),
+    }),
+
+  updateStoreProductPrice: (
+    id: string,
+    data: {
+      priceNgn: number | null;
+      showPrice: boolean;
+      stockStatus?: TechProduct['stockStatus'];
+    },
+  ) =>
+    request<TechProduct>(`/api/admin/store/products/${id}/price`, {
+      method: 'PATCH',
+      auth: true,
+      body: JSON.stringify(data),
+    }),
+
+  deleteStoreProduct: (id: string) =>
+    request<void>(`/api/admin/store/products/${id}`, {
+      method: 'DELETE',
+      auth: true,
+    }),
+
+  listStoreOrders: () =>
+    request<StoreOrderRecord[]>('/api/admin/store/orders', { auth: true }),
+
+  updateStoreOrderStatus: (
+    id: string,
+    orderStatus: StoreOrderRecord['orderStatus'],
+  ) =>
+    request<StoreOrderRecord>(`/api/admin/store/orders/${id}`, {
+      method: 'PATCH',
+      auth: true,
+      body: JSON.stringify({ orderStatus }),
     }),
 };

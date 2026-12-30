@@ -2,9 +2,40 @@ export type HubPath =
   | '/'
   | '/about'
   | '/services'
+  | '/store'
   | '/projects'
   | '/opportunities'
   | '/contact';
+
+export type ProductCategory =
+  | 'PHONES'
+  | 'LAPTOPS'
+  | 'PHONE_ACCESSORIES'
+  | 'ELECTRONIC_APPLIANCES';
+
+export interface TechProduct {
+  id: string;
+  name: string;
+  slug: string;
+  category: ProductCategory;
+  brand: string;
+  modelNumber: string;
+  condition: string;
+  specsSummary: string;
+  description: string;
+  imageUrl: string;
+  priceNgn: number | null;
+  showPrice: boolean;
+  stockStatus: 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'PRE_ORDER' | string;
+  warranty: string;
+  featured: boolean;
+  sortOrder: number;
+}
+
+export interface CartItem {
+  product: TechProduct;
+  quantity: number;
+}
 
 export interface DivisionInfo {
   id: string;

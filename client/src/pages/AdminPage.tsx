@@ -20,10 +20,12 @@ import {
   Plus,
   Reply,
   Send,
+  ShoppingBag,
   Trash2,
   Users,
 } from 'lucide-react';
 import { AiControlCentrePanel } from '../components/AiControlCentrePanel';
+import { TechStoreAdminPanel } from '../components/TechStoreAdminPanel';
 import { StatusBadge } from '../components/Icons';
 import { ThemeToggle, type ThemeMode } from '../components/ThemeToggle';
 import { adminApi, getStoredToken, setStoredToken } from '../lib/api';
@@ -48,6 +50,7 @@ type AdminTab =
   | 'projects'
   | 'news'
   | 'opportunities'
+  | 'tech-store'
   | 'content'
   | 'inquiries'
   | 'miztah-ai'
@@ -66,6 +69,7 @@ const NAV_TABS: {
   { id: 'projects', label: 'Projects', icon: FolderKanban },
   { id: 'news', label: 'News & Updates', icon: Newspaper },
   { id: 'opportunities', label: 'Opportunities', icon: Handshake },
+  { id: 'tech-store', label: 'Tech Store & Prices', icon: ShoppingBag },
   { id: 'content', label: 'Site Content', icon: FileText, superOnly: true },
   { id: 'inquiries', label: 'Inquiries', icon: Mail },
   { id: 'miztah-ai', label: 'Concierge Control', icon: AudioWaveform },
@@ -433,6 +437,12 @@ export function AdminPage({
               defaultDivisionId={admin.divisionId}
               onRefresh={refreshAndSync}
               onError={(msg) => notify(msg, 'err')}
+            />
+          )}
+          {tab === 'tech-store' && (
+            <TechStoreAdminPanel
+              businesses={businesses}
+              onNotify={(msg, type) => notify(msg, type)}
             />
           )}
           {tab === 'content' && isSuperAdmin && (

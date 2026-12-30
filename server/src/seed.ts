@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { prisma } from './lib/prisma.js';
 import { ensureAiDefaults } from './services/aiEngine.js';
+import { ensureStoreCatalog } from './services/storeSeed.js';
 
 async function seedAdmin() {
   const existingCount = await prisma.adminUser.count();
@@ -766,6 +767,7 @@ async function main() {
   await seedProjects(divisions);
   await seedNews(divisions);
   await seedOpportunities(divisions);
+  await ensureStoreCatalog();
   await seedAiKnowledge(divisions);
   await Promise.all([
     prisma.businessDivision.updateMany({
