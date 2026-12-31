@@ -888,6 +888,38 @@ export async function ensureStoreCatalog(force = false): Promise<void> {
     }
 
     await ensureTechHubServices();
+
+    // Ensure AI knowledge base explicitly documents device categories & ordering workflow
+    const existingStoreDoc = await prisma.aiKnowledgeDoc.findFirst({
+      where: {
+        assistantSlug: 'digital-tech-hub',
+        title: 'Digital Tech Hub Devices & Electronics Ordering Guide',
+      },
+      select: { id: true },
+    });
+    const storeDocContent =
+      'MiztahRanking Digital Tech Hub sells 48+ standalone verified devices & electronics grouped by brand across 4 departments: (1) Smartphones — Apple iPhone (16 Pro Max, 14 Pro, 12 Pro, 11), Samsung (S24 Ultra, S22, Z Fold), Google Pixel (9 Pro, 7 Pro), Xiaomi Redmi Note 15 5G, Infinix Zero 40 5G, Motorola Edge 30 Ultra, and Sony Xperia 1; (2) Laptops — Apple MacBook Pro 14" M3 Pro & Air 13" M2, HP (EliteBook 840 G10, Pavilion 15, ProBook 640), Dell XPS 15, Lenovo (ThinkPad X1 Carbon, ThinkBook 14s), ASUS (ROG Zephyrus G14, Vivobook S 15), and Microsoft Surface Pro; (3) Phone Accessories — AirPods Pro 2, AirPods Max, Apple Watch Series 7, Samsung Galaxy Buds2 Pro, Sony WI-XB400 Headset, wired earpieces, multi-port USB fast wall chargers, portable power banks, USB-C fast cables, and Samsung PRO Plus MicroSD cards; (4) Electronic Appliances — Samsung QLED 8K 75" Smart TV, HP LaserJet M140w Printer, ASUS TUF Gaming Router, Starlink Dish Kit, Dell UltraSharp Monitor, Apple iMac 24", InFocus Projector, APC Back-UPS ES525, flatbed scanner, Logitech MK240 wireless combo, PS5, Nintendo Switch, microwave oven, and split inverter AC. HOW TO ENQUIRE / ORDER: Visitors open Devices & Store (/store), browse by category/brand, view exact specs, and either (a) Add to Cart & submit Order/Price Request (Paystack online payment enables automatically once confirmed prices are published), (b) tap Order on WhatsApp (+2348165291943), or (c) submit a direct Enquiry via Contact or MiztahAI Talk to Team (miztahrankingdigitaltechhub@gmail.com).';
+
+    if (existingStoreDoc) {
+      await prisma.aiKnowledgeDoc.update({
+        where: { id: existingStoreDoc.id },
+        data: { content: storeDocContent, active: true },
+      });
+    } else {
+      await prisma.aiKnowledgeDoc.create({
+        data: {
+          title: 'Digital Tech Hub Devices & Electronics Ordering Guide',
+          category: 'CATALOG',
+          assistantSlug: 'digital-tech-hub',
+          keywords:
+            'phones smartphones iphone samsung pixel redmi infinix laptops macbook hp dell lenovo asus accessories airpods charger powerbank electronics tv printer starlink ps5 order enquiry specs features',
+          content: storeDocContent,
+          active: true,
+          divisionId: techHub?.id ?? null,
+        },
+      });
+    }
+
     storeSeeded = true;
   })().finally(() => {
     storeSeedPromise = null;

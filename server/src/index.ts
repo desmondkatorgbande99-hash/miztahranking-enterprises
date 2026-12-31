@@ -8,6 +8,7 @@ import { adminAiRouter } from './routes/adminAi.js';
 import { storeRouter } from './routes/store.js';
 import { ensureStoreCatalog } from './services/storeSeed.js';
 import { getJwtSecret } from './middleware/auth.js';
+import { ensureAiDefaults } from './services/aiEngine.js';
 import { prisma } from './lib/prisma.js';
 
 getJwtSecret();
@@ -76,5 +77,6 @@ app.listen(PORT, () => {
       data: { status: 'ACTIVE' },
     }),
     ensureStoreCatalog(),
+    ensureAiDefaults(true),
   ]).catch((err) => console.error('Boot maintenance warning:', err));
 });

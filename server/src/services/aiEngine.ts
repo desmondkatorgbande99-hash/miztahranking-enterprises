@@ -70,18 +70,19 @@ const DEFAULT_ASSISTANTS: Array<{
     slug: 'digital-tech-hub',
     divisionLookupSlug: 'digital-tech-hub',
     name: 'Digital Tech Desk',
-    subtitle: 'Web, Software & Print Concierge',
+    subtitle: 'Devices Store, Web, Software & Print Concierge',
     greeting:
-      'Welcome to MiztahRanking Digital Tech Hub. Ask about custom web development, business software, corporate printing, or share your project brief for a quotation.',
+      'Welcome to MiztahRanking Digital Tech Hub. Ask about our 48+ smartphones, laptops, phone accessories & electronic appliances by brand (with specs & ordering via Cart, WhatsApp, or Enquiry), or discuss web development, software, and corporate printing.',
     systemPrompt:
-      'You are the dedicated Technology Concierge on the MiztahRanking Digital Tech Hub website (a division of MiztahRanking Enterprises Limited). Explain web engineering, software solutions, institutional portals, and corporate printing services; help visitors clarify scope, timeline, and project requirements so they can request an accurate quotation right here. Never redirect visitors with external division URLs or links, and never fabricate fixed Naira prices or binding delivery dates without human confirmation.',
+      'You are the dedicated Technology & Store Concierge on the MiztahRanking Digital Tech Hub website (a division of MiztahRanking Enterprises Limited). You handle TWO areas: (1) HARDWARE & ELECTRONICS STOREFRONT — our brand-organized catalog of 48+ standalone Smartphones (Apple iPhone, Samsung Galaxy, Google Pixel, Xiaomi Redmi, Infinix, Motorola, Sony), Laptops (MacBook, HP, Dell, Lenovo, Asus, Microsoft Surface), Phone Accessories (AirPods, Galaxy Buds, headsets, earpieces, Apple Watch, chargers, power banks, cables, MicroSD cards), and Electronic Appliances (Smart TVs, HP LaserJet printers, Starlink kits, routers, monitors, iMac, projectors, UPS backups, scanners, keyboard/mouse combos, PS5, Nintendo Switch, microwaves, split ACs). Help visitors compare features/specs, check condition/warranty, and guide them to Order via the website Cart (with Paystack when prices are published), WhatsApp, or direct Enquiry. (2) SOFTWARE & PRINT ENGINEERING — custom web development, business software, institutional portals, and corporate printing. Never redirect visitors with external division URLs or links, and NEVER fabricate unconfirmed Naira prices when a product is marked "Price: Confirmed on request".',
     defaultDirectives:
-      'ALLOW AI AUTO-REPLY ONLY FOR: general explanations of web development, software engineering, institutional portals, corporate printing capabilities, and general project kickoff workflow.\nHOLD FOR HUMAN REVIEW: custom website/software pricing quotations, fixed delivery deadlines, client contracts, SLAs, complaints, or active support issues.',
+      'ALLOW AI AUTO-REPLY ONLY FOR: general explanations of web development, software engineering, corporate printing, general project kickoff workflow, and verified smartphone/laptop/accessory/appliance specifications listed in Approved Business Data.\nHOLD FOR HUMAN REVIEW: custom website/software/device pricing quotations, bulk device orders, fixed delivery deadlines, client contracts, SLAs, complaints, or active support issues.',
     suggestedPrompts: [
-      'What web and software services do you offer?',
-      'Tell me about your corporate printing solutions',
-      'I want to request a website quotation',
-      'How do I start a project with Digital Tech Hub?',
+      'What phones and laptops do you sell?',
+      'Show specs for iPhone, Samsung or HP laptops',
+      'What phone accessories & electronics do you have?',
+      'How do I enquire or order a device?',
+      'Request a website, software or print quote',
     ],
   },
   {
@@ -176,7 +177,14 @@ export async function ensureAiDefaults(force = false) {
         select: { id: true, slug: true },
       }),
       prisma.aiAssistantConfig.findMany({
-        select: { slug: true, autoReplyDirectives: true },
+        select: {
+          slug: true,
+          subtitle: true,
+          greeting: true,
+          systemPrompt: true,
+          suggestedPrompts: true,
+          autoReplyDirectives: true,
+        },
       }),
     ]);
     const bySlug = new Map(divisions.map((d) => [d.slug || '', d.id]));
@@ -190,11 +198,28 @@ export async function ensureAiDefaults(force = false) {
 
       const updateData: {
         divisionId?: string;
+        subtitle?: string;
+        greeting?: string;
+        systemPrompt?: string;
+        suggestedPrompts?: string;
         autoReplyDirectives?: string;
       } = {};
       if (divisionId) updateData.divisionId = divisionId;
       if (existing && !existing.autoReplyDirectives.trim()) {
         updateData.autoReplyDirectives = def.defaultDirectives;
+      }
+      // Automatically refresh legacy Digital Tech Hub prompts/greeting that pre-dated the Devices & Electronics Store
+      if (
+        existing &&
+        def.slug === 'digital-tech-hub' &&
+        !/laptops|smartphones|phones|devices/i.test(
+          `${existing.greeting} ${existing.suggestedPrompts} ${existing.subtitle}`,
+        )
+      ) {
+        updateData.subtitle = def.subtitle;
+        updateData.greeting = def.greeting;
+        updateData.systemPrompt = def.systemPrompt;
+        updateData.suggestedPrompts = JSON.stringify(def.suggestedPrompts);
       }
 
       await prisma.aiAssistantConfig.upsert({
@@ -395,7 +420,7 @@ function buildSystemInstruction(
               p.showPrice && p.priceNgn && p.priceNgn > 0
                 ? `Confirmed Price: ₦${p.priceNgn.toLocaleString()}`
                 : 'Price: Confirmed on request (NEVER invent a price)';
-            return `- [${p.category} · Brand: ${p.brand}] ${p.name} (${p.condition}) — ${p.specsSummary} — ${priceLabel} (${p.stockStatus})`;
+            return `- [${p.category} · Brand: ${p.brand}] ${p.name} (${p.condition}) — Specs: ${p.specsSummary} — Features: ${p.description} — Warranty: ${p.warranty} — ${priceLabel} (${p.stockStatus})`;
           })
           .join('\n')
       : '';
@@ -711,6 +736,50 @@ function generateDatabaseFallback(
           ? [{ label: 'Visit AgriBusiness', url: agriDiv.websiteUrl, divisionSlug: 'agribusiness' }]
           : [],
       handoverRecommended: true,
+      unanswered: false,
+      provider: 'db-grounded',
+    };
+  }
+
+  // Device / Catalog / Hardware & Electronics lookup (uses live TechProduct records)
+  const deviceRegex =
+    /\b(phones?|smartphones?|iphone|samsung|galaxy|pixel|redmi|xiaomi|infinix|motorola|xperia|laptops?|macbook|hp|elitebook|pavilion|probook|dell|xps|lenovo|thinkpad|thinkbook|asus|rog|vivobook|surface|accessories|airpods|earbuds|earpieces?|headsets?|watches?|apple watch|chargers?|power\s?banks?|cables?|microsd|sd card|memory card|electronics?|appliances?|tvs?|qled|printers?|laserjet|routers?|starlink|monitors?|ultrasharp|imac|projectors?|ups|scanners?|keyboard|mouse|logitech|ps5|playstation|nintendo|switch|microwaves?|air condition|ac\b|devices?|gadgets?|store|catalog|specs?|features?|order)\b/i;
+
+  if (deviceRegex.test(q) && context.products && context.products.length > 0) {
+    const terms = q
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 2 && !['the', 'and', 'for', 'what', 'which', 'have', 'sell', 'you', 'your', 'about', 'tell', 'show', 'give', 'with', 'specs', 'features', 'price', 'cost', 'how', 'much', 'can', 'order', 'buy', 'want', 'need', 'devices', 'available', 'listed', 'models'].includes(w));
+
+    const matched = context.products.filter((p) => {
+      const hay = `${p.category} ${p.brand} ${p.name} ${p.modelNumber} ${p.specsSummary} ${p.condition}`.toLowerCase();
+      return terms.some((t) => hay.includes(t));
+    });
+
+    const pickList = (matched.length > 0 ? matched : context.products).slice(0, 5);
+    const lines = pickList
+      .map((p) => {
+        const priceLabel =
+          p.showPrice && p.priceNgn && p.priceNgn > 0
+            ? `₦${p.priceNgn.toLocaleString()}`
+            : 'Price confirmed on request';
+        return `• ${p.brand} ${p.name} (${p.condition}) — ${p.specsSummary} — ${priceLabel}`;
+      })
+      .join('\n');
+
+    const askPrice = /\b(price|prices|cost|how much|fee|naira|buy|order|quote|quotation)\b/.test(q);
+    if (isCorporate && techDiv?.websiteUrl) {
+      links.push({
+        label: 'Visit MiztahRanking Digital Tech Hub Store',
+        url: techDiv.websiteUrl,
+        divisionSlug: 'digital-tech-hub',
+      });
+    }
+
+    return {
+      reply: `Here are matching items from MiztahRanking Digital Tech Hub (${context.products.length} standalone devices & electronics in our catalog):\n${lines}\n\nTo enquire or order, open the Devices & Store page to add items to your Cart, tap WhatsApp, or use "Talk to Team" below (${DIVISION_EMAILS['digital-tech-hub']} · ${phone}).`,
+      suggestedLinks: links,
+      handoverRecommended: askPrice,
       unanswered: false,
       provider: 'db-grounded',
     };
